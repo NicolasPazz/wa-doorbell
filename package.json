@@ -1,0 +1,23 @@
+{
+  "name": "wa-doorbell",
+  "version": "0.1.0",
+  "description": "Rings a webhook (like a Claude Code routine) when someone else writes in one WhatsApp chat.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node watch.mjs",
+    "login": "node watch.mjs --login",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  },
+  "engines": {
+    "node": ">=20.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NicolasPazz/wa-doorbell.git"
+  },
+  "license": "MIT"
+}
