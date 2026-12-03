@@ -11,6 +11,7 @@ const SEL = {
   chat: '#main',
   rows: '#main [data-id]',
   search: /search/i,
+  useHere: /^(use here|usar aquí)$/i,
 }
 
 const dir = import.meta.dirname
@@ -36,6 +37,7 @@ function minutes(name, def) {
 const CHAT = env.CHAT ?? ''
 const QUIET = minutes('QUIET_MIN', 5)
 const COOLDOWN = minutes('COOLDOWN_MIN', 30)
+const BUSY = minutes('BUSY_MIN', 10)
 const isUrl = /^https?:\/\//.test(CHAT)
 const label = isUrl ? new URL(CHAT).searchParams.get('phone') ?? CHAT : CHAT
 
@@ -112,6 +114,14 @@ async function ring(msgs) {
 let open = false, seen = 0, changedAt = 0
 for (;;) {
   try {
+    const useHere = page.getByRole('button', { name: SEL.useHere })
+    if (await useHere.isVisible()) {
+      log(`WhatsApp is open in another window, trying again in ${BUSY / 60e3} min`, 'yellow')
+      await sleep(BUSY)
+      await useHere.click({ timeout: 5e3 }).catch(() => {})
+      await sleep(5e3)
+      open = false
+    }
     if (!open || !(await page.$(SEL.chat))) {
       log(`opening ${label}`)
       await openChat()
