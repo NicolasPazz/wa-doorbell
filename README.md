@@ -119,7 +119,7 @@ npm run autostart       # starts it in the background now, and every time you lo
 npm run autostart:off   # stops it and takes it out of startup
 ```
 
-It runs without a console window and writes to `doorbell.log`. The login window still shows up when it needs you, and so does the browser with `HEADLESS=false`. On Linux or macOS, any process manager does the same (systemd, launchd, pm2).
+It runs without a console window and writes to `doorbell.log`. To watch it live, `./logs.sh` in Git Bash or `Get-Content doorbell.log -Tail 20 -Wait` in PowerShell. The login window still shows up when it needs you, and so does the browser with `HEADLESS=false`. On Linux or macOS, any process manager does the same (systemd, launchd, pm2).
 
 ## Your stuff stays yours
 
