@@ -4,8 +4,9 @@ import { loadConfig } from './src/config.mjs'
 import { launch, uaFile } from './src/browser.mjs'
 import { createLog } from './src/log.mjs'
 import { createStore } from './src/store.mjs'
+import { login } from './src/login.mjs'
 import { Doorbell } from './src/doorbell.mjs'
-import { LoggedOutError } from './src/pages/WhatsAppPage.mjs'
+import { LoggedOutError } from './src/errors.mjs'
 
 const dir = import.meta.dirname
 try { process.loadEnvFile(path.join(dir, '.env')) } catch {}
@@ -23,13 +24,23 @@ try {
   fail(e.message)
 }
 log = createLog({ secrets: config.secrets })
-if (!fs.existsSync(uaFile(config.profileDir))) fail('Not linked yet. Run: npm run login')
+const { profileDir, taskUrl } = config
 
-let quitting = false
-process.once('SIGINT', () => (quitting = true))
-const ctx = await launch({ profileDir: config.profileDir, headless: true }).catch(e => fail(e.message.split('\n')[0]))
-ctx.on('close', () => quitting || fail('The browser closed.'))
+async function logIn() {
+  await login({ profileDir, taskUrl, log }).catch(() => fail('The login window closed before you finished.'))
+}
 
+// Closing the headless browser on purpose (to log in) isn't a crash.
+let closing = false
+process.once('SIGINT', () => (closing = true))
+async function start() {
+  const ctx = await launch({ profileDir, headless: true }).catch(e => fail(e.message.split('\n')[0]))
+  ctx.on('close', () => closing || fail('The browser closed.'))
+  return ctx
+}
+
+if (!fs.existsSync(uaFile(profileDir))) await logIn()
+let ctx = await start()
 const bell = new Doorbell({
   page: ctx.pages()[0] ?? (await ctx.newPage()),
   config,
@@ -41,7 +52,16 @@ for (;;) {
   try {
     await bell.tick()
   } catch (e) {
-    if (e instanceof LoggedOutError) fail(e.message)
+    if (e instanceof LoggedOutError) {
+      log.warn(`${e.message}, opening a window so you can log in again`)
+      closing = true
+      await ctx.close()
+      await logIn()
+      closing = false
+      ctx = await start()
+      bell.use(ctx.pages()[0] ?? (await ctx.newPage()))
+      continue
+    }
     log.error(e.message.split('\n')[0])
     bell.use(bell.page.isClosed() ? await ctx.newPage() : bell.page)
   }
