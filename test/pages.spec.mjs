@@ -39,7 +39,8 @@ for (const lang of ['es', 'en']) {
         { id: '3A0000000000000000A2', mine: false, meta: '[9:15 p. m., 3/12/2026] Ana: ', text: "Who's bringing the cake? 🎂" },
         { id: '3EB0000000000000000B1', mine: true, meta: '[9:16 p. m., 3/12/2026] Sam: ', text: 'me!' },
         { id: '3EB0000000000000000B2', mine: true, meta: '[9:16 p. m., 3/12/2026] Sam: ', text: 'chocolate ok?' },
-        { id: '3A0000000000000000A3', mine: false, meta: '', text: '' },
+        { id: '3EB0000000000000000B3', mine: true, meta: '', text: 'voice message (0:49)' },
+        { id: '3A0000000000000000A3', mine: false, meta: 'Bob: ', text: 'voice message (0:11)' },
       ])
     })
 
