@@ -1,0 +1,39 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { loadConfig } from './src/config.mjs'
+import { createLog } from './src/log.mjs'
+import { postWebhook } from './src/webhook.mjs'
+
+// Rings once, right now, without looking at WhatsApp: to check that RING_BY
+// and its settings work. It starts a real run of the task.
+const dir = import.meta.dirname
+try { process.loadEnvFile(path.join(dir, '.env')) } catch {}
+let log = createLog()
+
+try {
+  const config = loadConfig(process.env, dir)
+  log = createLog({ secrets: config.secrets })
+  log.info(`test ring by ${config.ringBy}`)
+  log.ok(`rang ${(await (config.ringBy === 'api' ? callApi(config) : clickRunNow(config))) ?? ''}`)
+} catch (e) {
+  log.error(e.message.split('\n')[0])
+  process.exit(1)
+}
+
+async function callApi({ webhookUrl, webhookToken }) {
+  const text = 'Test ring from wa-doorbell, to check the setup. No new WhatsApp messages came with it.'
+  return (await postWebhook({ url: webhookUrl, token: webhookToken, text })).claude_code_session_url
+}
+
+// The browser only loads for RING_BY=web.
+async function clickRunNow(config) {
+  const { launch, uaFile } = await import('./src/browser.mjs')
+  const { Doorbell } = await import('./src/doorbell.mjs')
+  if (!fs.existsSync(uaFile(config.profileDir))) throw new Error('Not logged in yet. Run: npm run login')
+  const ctx = await launch({ profileDir: config.profileDir, headless: true })
+  try {
+    return await new Doorbell({ page: ctx.pages()[0] ?? (await ctx.newPage()), config, log }).runTask()
+  } finally {
+    await ctx.close()
+  }
+}
