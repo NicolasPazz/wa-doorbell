@@ -1,26 +1,16 @@
-import fs from 'node:fs'
 import path from 'node:path'
 import { profileDir } from './src/config.mjs'
-import { launch, uaFile } from './src/browser.mjs'
 import { createLog } from './src/log.mjs'
-import { WhatsAppPage } from './src/pages/WhatsAppPage.mjs'
+import { login } from './src/login.mjs'
 
 const dir = import.meta.dirname
 try { process.loadEnvFile(path.join(dir, '.env')) } catch {}
 const log = createLog()
-const profile = profileDir(process.env, dir)
 
-const ctx = await launch({ profileDir: profile, headless: false })
-const page = ctx.pages()[0] ?? (await ctx.newPage())
-await page.goto('https://web.whatsapp.com/')
-log.info('Scan the QR with your phone: WhatsApp > Linked devices > Link a device')
 try {
-  await new WhatsAppPage(page).waitLinked()
+  await login({ profileDir: profileDir(process.env, dir), taskUrl: process.env.TASK_URL, log })
+  log.ok('All set. Now run: npm start')
 } catch {
-  log.error('The window closed before linking.')
+  log.error('The window closed before you finished.')
   process.exit(1)
 }
-fs.writeFileSync(uaFile(profile), await page.evaluate(() => navigator.userAgent))
-await page.waitForTimeout(10e3) // let WhatsApp finish saving the session
-log.ok('Linked. Now run: npm start')
-await ctx.close()
