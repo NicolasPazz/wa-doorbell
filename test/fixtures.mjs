@@ -10,6 +10,7 @@ import { Doorbell } from '../src/doorbell.mjs'
 export const INVITE = 'https://chat.whatsapp.com/TestInvite0123456789'
 export const TASK = 'https://claude.ai/scheduled-task/trig_TestTask0123456789'
 export const TOKEN = 'test-token-0123456789'
+export const TRIGGER = 'trig_TestTrigger0123456789'
 
 // The fixture pages are in Spanish, like the real ones they were copied from.
 // With lang: 'en' they're served translated, so every test can run in both.
@@ -25,8 +26,9 @@ const serve = (name, lang) => route => {
 
 export const test = base.extend({
   lang: ['es', { option: true }],
-  quietHours: ['', { option: true }],
   ringBy: ['api', { option: true }],
+  // Extra .env settings for a test: test.use({ env: { MAX_PER_DAY: '2' } })
+  env: [{}, { option: true }],
 
   // A fake WhatsApp: invite links land on invite.html and WhatsApp Web serves web.html.
   whatsapp: async ({ page, context, lang }, use) => {
@@ -58,6 +60,26 @@ export const test = base.extend({
     await use({ runs: () => runs, logOut: () => (view = 'claude-login') })
   },
 
+  // A fake claude CLI (test/fixtures/fake-claude.mjs) behind a claude / claude.cmd launcher,
+  // like the real one on each OS. answer('failed' | 'denied' | 'logged-out') changes what it says.
+  fakeClaude: async ({}, use, testInfo) => {
+    const dir = testInfo.outputPath('claude-cwd')
+    fs.mkdirSync(dir, { recursive: true })
+    const script = path.join(import.meta.dirname, 'fixtures', 'fake-claude.mjs')
+    const win = process.platform === 'win32'
+    const bin = path.join(testInfo.outputDir, win ? 'claude.cmd' : 'claude')
+    fs.writeFileSync(bin, win ? `@"${process.execPath}" "${script}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 })
+    const log = testInfo.outputPath('claude-calls.jsonl')
+    process.env.FAKE_CLAUDE_LOG = log
+    process.env.FAKE_CLAUDE = 'ok'
+    await use({
+      bin,
+      cwd: dir,
+      answer: a => (process.env.FAKE_CLAUDE = a),
+      calls: () => (fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : []),
+    })
+  },
+
   // A webhook that records what it gets.
   webhook: async ({}, use) => {
     const calls = []
@@ -87,20 +109,24 @@ export const test = base.extend({
 
   logs: async ({}, use) => use([]),
 
-  config: async ({ webhook, quietHours, ringBy }, use, testInfo) =>
+  config: async ({ webhook, fakeClaude, ringBy, env }, use, testInfo) =>
     use(loadConfig({
       CHAT: INVITE,
       RING_BY: ringBy,
       TASK_URL: TASK,
       WEBHOOK_URL: webhook.url,
       WEBHOOK_TOKEN: TOKEN,
-      QUIET_HOURS: quietHours,
+      TRIGGER_ID: TRIGGER,
+      TASK_NAME: 'Family group check',
+      CLAUDE_BIN: fakeClaude.bin,
+      CLAUDE_CWD: fakeClaude.cwd,
       QUIET_MIN: '5',
       COOLDOWN_MIN: '30',
       BUSY_MIN: '10',
-      TIMEOUT_SEC: '5',
+      TIMEOUT_SEC: '10',
       SETTLE_SEC: '0',
       STATE_FILE: testInfo.outputPath('state.json'),
+      ...env,
     }, testInfo.outputDir)),
 
   bell: async ({ page, whatsapp, claude, config, clock, logs }, use) =>

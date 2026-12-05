@@ -1,3 +1,4 @@
+import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import { fresh, inHours, summary } from '../src/messages.mjs'
 import { loadConfig, ConfigError } from '../src/config.mjs'
@@ -53,17 +54,27 @@ test('config: a contact link works too', () => {
   expect(c.secrets).toContain('5491100000000')
 })
 
-test('config: RING_BY picks web or api', () => {
+test('config: RING_BY picks cli, api or web', () => {
   const task = 'https://claude.ai/scheduled-task/trig_TestTask0123456789'
   const base = { CHAT: env.CHAT }
   expect(loadConfig({ ...base, TASK_URL: task }, '/app').ringBy).toBe('web')
   expect(loadConfig(env, '/app').ringBy).toBe('api')
+  expect(loadConfig({ ...base, TRIGGER_ID: 'trig_01Abc' }, '/app').ringBy).toBe('cli')
   expect(loadConfig({ ...env, TASK_URL: task, RING_BY: 'web' }, '/app').ringBy).toBe('web')
-  expect(() => loadConfig(base, '/app')).toThrow('Set TASK_URL')
-  expect(() => loadConfig({ ...env, TASK_URL: task }, '/app')).toThrow('RING_BY=web or RING_BY=api')
+  expect(() => loadConfig(base, '/app')).toThrow('TRIGGER_ID (cli), WEBHOOK_URL (api) or TASK_URL (web)')
+  expect(() => loadConfig({ ...env, TASK_URL: task }, '/app')).toThrow('RING_BY=api or RING_BY=web')
   expect(() => loadConfig({ ...env, RING_BY: 'web' }, '/app')).toThrow('RING_BY=web needs TASK_URL')
-  expect(() => loadConfig({ ...env, RING_BY: 'carrier pigeon' }, '/app')).toThrow('web or api')
+  expect(() => loadConfig({ ...env, RING_BY: 'carrier pigeon' }, '/app')).toThrow('cli, api or web')
   expect(() => loadConfig({ ...base, TASK_URL: 'https://example.com/task' }, '/app')).toThrow('claude.ai')
+  expect(() => loadConfig({ ...base, TRIGGER_ID: 'Finanzas' }, '/app')).toThrow('trig_')
+  expect(() => loadConfig({ ...base, TRIGGER_ID: 'trig_01Abc', CLAUDE_CWD: '/no/such/folder' }, '/app')).toThrow("CLAUDE_CWD doesn't exist")
+})
+
+test('config: cli defaults', () => {
+  const c = loadConfig({ CHAT: env.CHAT, TRIGGER_ID: 'trig_01Abc', TASK_NAME: 'Bills & "stuff" 100%' }, '/app')
+  expect(c).toMatchObject({ claudeBin: 'claude', claudeModel: 'haiku', taskName: 'Bills  stuff 100', maxPerDay: 12, backoffMaxMs: 240 * 60e3 })
+  expect(c.claudeCwd).toBe(path.resolve('/app/profile/claude-cwd'))
+  expect(c.secrets).toContain('trig_01Abc')
 })
 
 test('config: task ids and webhook URLs count as secrets', () => {

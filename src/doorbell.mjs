@@ -4,13 +4,16 @@ import { ScheduledTaskPage } from './pages/ScheduledTaskPage.mjs'
 import { LoggedOutError } from './errors.mjs'
 import { fresh, inHours, summary } from './messages.mjs'
 import { postWebhook } from './webhook.mjs'
+import { runTrigger } from './cli.mjs'
 
 const wait = ms => new Promise(r => setTimeout(r, ms))
+const DAY = 24 * 60 * 60e3
 
 export class Doorbell {
   open = false
-  seen = 0
+  newest = null // the latest message waiting for a ring
   changedAt = 0
+  held = null
   title = 'the chat'
 
   constructor({ page, config, store, log, now = Date.now, sleep = wait }) {
@@ -54,33 +57,63 @@ export class Doorbell {
     const state = this.store.get()
     if (!state.lastId && rows.length) this.store.save({ lastId: rows.at(-1).id })
 
+    // Every new message starts the quiet countdown over.
     const news = fresh(rows, state.lastId)
-    if (news.length !== this.seen) {
-      this.seen = news.length
+    const newest = news.at(-1)?.id ?? null
+    if (newest !== this.newest) {
+      this.newest = newest
       this.changedAt = this.now()
-      if (this.seen) this.log.warn(`${this.seen} new message${this.seen > 1 ? 's' : ''}, waiting for ${quietMs / 60e3} min of quiet`)
+      if (newest) this.log.warn(`${news.length} new message${news.length > 1 ? 's' : ''}, waiting for ${quietMs / 60e3} min of quiet`)
     }
-    if (this.seen && this.due()) await this.ring(news, rows.at(-1).id)
+    if (newest && this.now() - this.changedAt >= quietMs && this.allowed()) await this.ring(news, rows.at(-1).id)
   }
 
-  due() {
-    const { quietMs, cooldownMs, quietHours } = this.config
+  // The brakes, so a busy chat doesn't burn through runs. Says why once, not every tick.
+  allowed() {
+    const why = this.holdReason()
+    if (why?.[0] !== this.held?.[0] && why) this.log.info(why[1])
+    this.held = why
+    return !why
+  }
+
+  holdReason() {
+    const { maxPerDay, quietHours } = this.config
+    const { lastFire = 0, fails = 0, attempts = [] } = this.store.get()
     const now = this.now()
-    const { lastFire = 0 } = this.store.get()
-    return now - this.changedAt >= quietMs && now - lastFire >= cooldownMs && !inHours(new Date(now).getHours(), quietHours)
+    const left = lastFire + this.pause(fails) - now
+    if (left > 0) return ['pause', `holding the ring ${Math.ceil(left / 60e3)} min, so runs don't pile up`]
+    if (attempts.filter(t => now - t < DAY).length >= maxPerDay) return ['day', `already rang ${maxPerDay} times in 24 h, holding the ring`]
+    if (inHours(new Date(now).getHours(), quietHours)) return ['night', `quiet hours (${quietHours}), ringing when they're over`]
+    return null
+  }
+
+  // COOLDOWN_MIN between rings, doubling after each failure in a row, up to BACKOFF_MAX_MIN.
+  pause(fails) {
+    const { cooldownMs, backoffMaxMs } = this.config
+    return Math.min(cooldownMs * 2 ** Math.max(0, fails - 1), Math.max(cooldownMs, backoffMaxMs))
   }
 
   async ring(news, lastId) {
-    this.store.save({ lastFire: this.now() })
+    const { attempts = [], fails = 0 } = this.store.get()
+    const now = this.now()
+    this.store.save({ lastFire: now, attempts: [...attempts.filter(t => now - t < DAY), now] })
     try {
-      const run = this.config.ringBy === 'web' ? await this.runTask() : await this.callWebhook(news)
-      this.store.save({ lastId })
-      this.seen = 0
+      const run = await this.ringers[this.config.ringBy](news)
+      this.store.save({ lastId, fails: 0 })
+      this.newest = null
+      this.held = null
       this.log.ok(`rang${run ? ` ${run}` : ''}`)
     } catch (e) {
       if (e instanceof LoggedOutError) throw e
-      this.log.error(`${e.message.split('\n')[0]}, trying again in ${this.config.cooldownMs / 60e3} min`)
+      this.store.save({ fails: fails + 1 })
+      this.log.error(`${e.message.split('\n')[0]}, trying again in ${this.pause(fails + 1) / 60e3} min`)
     }
+  }
+
+  ringers = {
+    cli: () => runTrigger(this.config),
+    api: news => this.callWebhook(news),
+    web: () => this.runTask(),
   }
 
   // Opens the task in its own tab, clicks "Run now" and closes the tab.

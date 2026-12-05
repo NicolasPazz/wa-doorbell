@@ -3,6 +3,7 @@ import path from 'node:path'
 import { loadConfig } from './src/config.mjs'
 import { createLog } from './src/log.mjs'
 import { postWebhook } from './src/webhook.mjs'
+import { runTrigger } from './src/cli.mjs'
 
 // Rings once, right now, without looking at WhatsApp: to check that RING_BY
 // and its settings work. It starts a real run of the task.
@@ -14,7 +15,8 @@ try {
   const config = loadConfig(process.env, dir)
   log = createLog({ secrets: config.secrets })
   log.info(`test ring by ${config.ringBy}`)
-  log.ok(`rang ${(await (config.ringBy === 'api' ? callApi(config) : clickRunNow(config))) ?? ''}`)
+  const ring = { cli: runTrigger, api: callApi, web: clickRunNow }[config.ringBy]
+  log.ok(`rang ${(await ring(config)) ?? ''}`)
 } catch (e) {
   log.error(e.message.split('\n')[0])
   process.exit(1)

@@ -1,4 +1,4 @@
-import { test, expect, TOKEN } from './fixtures.mjs'
+import { test, expect, TOKEN, TRIGGER } from './fixtures.mjs'
 import { LoggedOutError } from '../src/errors.mjs'
 
 const incoming = text => ({ mine: false, who: 'Ana', text })
@@ -12,6 +12,14 @@ async function oneMessage(bell, whatsapp, clock, text = 'hi') {
   clock.advance(5)
   await bell.tick()
   return id
+}
+
+// Another message after the last ring, and enough quiet for it.
+async function another(bell, whatsapp, clock, min) {
+  await whatsapp.add(incoming('one more thing'))
+  await bell.tick()
+  clock.advance(min)
+  await bell.tick()
 }
 
 test('opens the chat through the invite link and stays quiet', async ({ bell, whatsapp, webhook, logs }) => {
@@ -46,26 +54,77 @@ test('rings once the chat goes quiet, never for my own messages', async ({ bell,
   expect(webhook.calls).toHaveLength(1)
 })
 
-test('waits for the cooldown and keeps messages when the webhook fails', async ({ bell, whatsapp, webhook, clock, logs }) => {
-  webhook.answer(500)
-  const id = await oneMessage(bell, whatsapp, clock, 'the gas bill came')
-  expect(webhook.calls).toHaveLength(1)
-  expect(logs.join('\n')).toContain('the webhook answered 500, trying again in 30 min')
+test('every new message starts the 5 minutes over', async ({ bell, whatsapp, webhook, clock, logs }) => {
+  await bell.tick()
+  for (const text of ['so', 'about the bills', 'call me']) {
+    await whatsapp.add(incoming(text))
+    await bell.tick()
+    clock.advance(4)
+    await bell.tick()
+  }
+  expect(webhook.calls).toHaveLength(0)
+  expect(logs.filter(l => l.includes('waiting for 5 min of quiet'))).toHaveLength(3)
 
-  webhook.answer(200)
-  clock.advance(20)
+  clock.advance(1)
   await bell.tick()
   expect(webhook.calls).toHaveLength(1)
+  expect(webhook.calls[0].body.text).toContain('call me')
+})
 
-  clock.advance(10)
+test('waits COOLDOWN_MIN between rings and says so once', async ({ bell, whatsapp, webhook, clock, logs }) => {
+  await oneMessage(bell, whatsapp, clock)
+  await another(bell, whatsapp, clock, 10)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(1)
+  expect(logs.filter(l => l.includes('holding the ring'))).toHaveLength(1)
+
+  clock.advance(19)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(1)
+  clock.advance(1)
   await bell.tick()
   expect(webhook.calls).toHaveLength(2)
-  expect(webhook.calls[1].body.text).toContain('the gas bill came')
-  expect(bell.store.get().lastId).toBe(id)
+})
+
+test('keeps the messages when ringing fails and waits longer after each failure', async ({ bell, whatsapp, webhook, clock, logs }) => {
+  webhook.answer(500)
+  const id = await oneMessage(bell, whatsapp, clock, 'the gas bill came')
+  expect(logs.join('\n')).toContain('the webhook answered 500, trying again in 30 min')
+
+  clock.advance(30)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(2)
+  expect(logs.join('\n')).toContain('trying again in 60 min')
+
+  webhook.answer(200)
+  clock.advance(30)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(2)
+  clock.advance(30)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(3)
+  expect(webhook.calls[2].body.text).toContain('the gas bill came')
+  expect(bell.store.get()).toMatchObject({ lastId: id, fails: 0 })
+})
+
+test.describe('with MAX_PER_DAY=2', () => {
+  test.use({ env: { MAX_PER_DAY: '2', COOLDOWN_MIN: '0' } })
+
+  test('stops at the daily limit and picks up after 24 h', async ({ bell, whatsapp, webhook, clock, logs }) => {
+    await oneMessage(bell, whatsapp, clock)
+    await another(bell, whatsapp, clock, 5)
+    await another(bell, whatsapp, clock, 5)
+    expect(webhook.calls).toHaveLength(2)
+    expect(logs.join('\n')).toContain('already rang 2 times in 24 h')
+
+    clock.advance(24 * 60)
+    await bell.tick()
+    expect(webhook.calls).toHaveLength(3)
+  })
 })
 
 test.describe('with QUIET_HOURS=23-8', () => {
-  test.use({ quietHours: '23-8' })
+  test.use({ env: { QUIET_HOURS: '23-8' } })
 
   test('no rings at night, the messages wait until morning', async ({ bell, whatsapp, webhook, clock }) => {
     clock.t = new Date(2026, 11, 4, 23, 30).getTime()
@@ -91,6 +150,33 @@ test('the invite link and the token never reach the logs', async ({ bell, whatsa
   await oneMessage(bell, whatsapp, clock)
   expect(webhook.calls).toHaveLength(1)
   expect(logs.join('\n')).not.toMatch(/TestInvite0123456789|test-token/)
+})
+
+test.describe('with RING_BY=cli', () => {
+  test.use({ ringBy: 'cli' })
+
+  test('asks the claude CLI to run the trigger, with nothing but RemoteTrigger', async ({ bell, whatsapp, fakeClaude, clock, logs }) => {
+    await oneMessage(bell, whatsapp, clock)
+    const calls = fakeClaude.calls()
+    expect(calls).toHaveLength(1)
+    const [{ args, cwd }] = calls
+    expect(args[args.indexOf('-p') + 1]).toContain(`trigger_id ${TRIGGER}`)
+    expect(args[args.indexOf('-p') + 1]).toContain("'Family group check'")
+    expect(args).toEqual(expect.arrayContaining(['--tools', 'RemoteTrigger', '--model', 'haiku', '--output-format', 'json']))
+    expect(cwd).toBe(fakeClaude.cwd)
+    expect(logs.join('\n')).toContain('rang cse_fake0001')
+    expect(logs.join('\n')).not.toContain('TestTrigger0123456789')
+  })
+
+  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'Please run /login']]) {
+    test(`counts "${answer}" as a failure and keeps the messages`, async ({ bell, whatsapp, fakeClaude, clock, logs }) => {
+      fakeClaude.answer(answer)
+      await oneMessage(bell, whatsapp, clock)
+      expect(logs.join('\n')).toContain(said)
+      expect(bell.store.get().fails).toBe(1)
+      expect(bell.store.get().lastId).toBe('3A0000000000000000A3')
+    })
+  }
 })
 
 for (const lang of ['es', 'en']) {
