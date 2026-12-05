@@ -53,12 +53,22 @@ test('config: a contact link works too', () => {
   expect(c.secrets).toContain('5491100000000')
 })
 
-test('config: TASK_URL or WEBHOOK_URL, exactly one', () => {
-  const task = { CHAT: env.CHAT, TASK_URL: 'https://claude.ai/scheduled-task/trig_TestTask0123456789' }
-  expect(loadConfig(task, '/app').secrets).toContain('trig_TestTask0123456789')
-  expect(() => loadConfig({ CHAT: env.CHAT }, '/app')).toThrow('Set TASK_URL')
-  expect(() => loadConfig({ ...env, ...task }, '/app')).toThrow('not both')
-  expect(() => loadConfig({ ...task, TASK_URL: 'https://example.com/task' }, '/app')).toThrow('claude.ai')
+test('config: RING_BY picks web or api', () => {
+  const task = 'https://claude.ai/scheduled-task/trig_TestTask0123456789'
+  const base = { CHAT: env.CHAT }
+  expect(loadConfig({ ...base, TASK_URL: task }, '/app').ringBy).toBe('web')
+  expect(loadConfig(env, '/app').ringBy).toBe('api')
+  expect(loadConfig({ ...env, TASK_URL: task, RING_BY: 'web' }, '/app').ringBy).toBe('web')
+  expect(() => loadConfig(base, '/app')).toThrow('Set TASK_URL')
+  expect(() => loadConfig({ ...env, TASK_URL: task }, '/app')).toThrow('RING_BY=web or RING_BY=api')
+  expect(() => loadConfig({ ...env, RING_BY: 'web' }, '/app')).toThrow('RING_BY=web needs TASK_URL')
+  expect(() => loadConfig({ ...env, RING_BY: 'carrier pigeon' }, '/app')).toThrow('web or api')
+  expect(() => loadConfig({ ...base, TASK_URL: 'https://example.com/task' }, '/app')).toThrow('claude.ai')
+})
+
+test('config: task ids and webhook URLs count as secrets', () => {
+  const c = loadConfig({ ...env, WEBHOOK_URL: 'https://api.example.com/routines/trig_Hook0123456789/fire' }, '/app')
+  expect(c.secrets).toEqual(expect.arrayContaining(['trig_Hook0123456789', 'https://api.example.com/routines/trig_Hook0123456789/fire']))
 })
 
 test('logs never show the chat link or the token', () => {
