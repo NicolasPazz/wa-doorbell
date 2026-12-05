@@ -46,11 +46,27 @@
           <div data-testid="msg-meta"><span>9:16 p. m.</span><span aria-label=" Entregado "><svg><title>wds-ic-delivered</title></svg></span></div>
         </div></div>
       </div></div>
+      <!-- A forwarded voice note of mine: no tail, no "Tú:", only the ticks say it's mine. -->
+      <div role="row"><div tabindex="-1" data-id="3EB0000000000000000B3" data-testid="conv-msg-3EB0000000000000000B3">
+        <div data-virtualized="false"><div data-testid="msg-container">
+          <div data-testid="forwarded-header"><span><svg><title>ic-fast-forward</title></svg></span><span>Reenviado</span></div>
+          <div data-testid="ptt_audio_body">
+            <button aria-label="Reproducir mensaje de voz" type="button"><span><svg><title>ic-play-arrow-filled</title></svg></span></button>
+            <span aria-label="Mensaje de voz"></span><div>0:49</div>
+            <div aria-label="Barra deslizante de progreso de nota de voz" aria-valuetext="0:00/0:49"><canvas width="300" height="36"></canvas></div>
+          </div>
+          <div data-testid="msg-meta"><span>9:18 p. m.</span><span aria-label=" Leído "><svg><title>wds-ic-read</title></svg></span></div>
+        </div></div>
+      </div></div>
       <div role="row"><div tabindex="-1" data-id="3A0000000000000000A3" data-testid="conv-msg-3A0000000000000000A3">
         <div data-virtualized="false"><div data-testid="msg-container">
-          <span data-testid="tail-in" aria-hidden="true" data-icon="tail-in"><svg></svg></span>
-          <span data-testid="author" role="button" dir="auto">Bob</span>
-          <div><button aria-label="Play voice message"></button><span>0:12</span></div>
+          <span data-testid="tail-in" data-icon="tail-in"><svg><title>tail-in</title></svg></span>
+          <span data-testid="author">Bob</span>
+          <div data-testid="ptt_audio_body">
+            <button aria-label="Reproducir mensaje de voz" type="button"><span><svg><title>ic-play-arrow-filled</title></svg></span></button>
+            <span aria-label="Mensaje de voz"></span><div>0:11</div>
+            <div aria-label="Barra deslizante de progreso de nota de voz" aria-valuetext="0:00/0:11"><canvas width="288" height="36"></canvas></div>
+          </div>
           <div data-testid="msg-meta"><span>9:20 p. m.</span></div>
         </div></div>
       </div></div>
@@ -60,13 +76,15 @@
 <script>
   // Test helpers: what WhatsApp would do when a message arrives or the session moves elsewhere.
   let n = 0
-  window.addMessage = ({ mine, who, text }) => {
+  window.addMessage = ({ mine, who, text, voice }) => {
     const id = (mine ? '3EB0' : '3A') + String(++n).padStart(16, '0')
     const meta = mine ? '<div data-testid="msg-meta"><span>9:30 p. m.</span><span><svg><title>wds-ic-sent</title></svg></span></div>'
                       : '<div data-testid="msg-meta"><span>9:30 p. m.</span></div>'
     document.getElementById('rows').insertAdjacentHTML('beforeend',
       `<div role="row"><div tabindex="-1" data-id="${id}"><div data-virtualized="false"><div data-testid="msg-container">` +
-      `<div data-pre-plain-text="[9:30 p. m., 4/12/2026] ${who}: "><span data-testid="selectable-text"><span>${text}</span></span></div>` +
+      (voice
+        ? `<span data-testid="author">${who}</span><div data-testid="ptt_audio_body"><div aria-valuetext="0:00/${voice}"></div></div>`
+        : `<div data-pre-plain-text="[9:30 p. m., 4/12/2026] ${who}: "><span data-testid="selectable-text"><span>${text}</span></span></div>`) +
       `${meta}</div></div></div></div>`)
     return id
   }

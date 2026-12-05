@@ -55,6 +55,15 @@ test('rings once the chat goes quiet, never for my own messages', async ({ bell,
   expect(webhook.calls).toHaveLength(1)
 })
 
+test('a voice note rings too, saying who sent it', async ({ bell, whatsapp, webhook, clock }) => {
+  await bell.tick()
+  await whatsapp.add({ mine: false, who: 'Ana', voice: '0:07' })
+  await bell.tick()
+  clock.advance(5)
+  await bell.tick()
+  expect(webhook.calls[0].body.text).toBe('New WhatsApp message in Family:\nAna: voice message (0:07)')
+})
+
 test('every new message starts the 5 minutes over', async ({ bell, whatsapp, webhook, clock, logs }) => {
   await bell.tick()
   for (const text of ['so', 'about the bills', 'call me']) {

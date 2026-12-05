@@ -14,6 +14,9 @@ const SEL = {
   ticks: '[data-testid="msg-meta"] svg title', // sent / delivered / read only show on your own messages
   body: '[data-pre-plain-text]',
   text: '[data-testid="selectable-text"]',
+  author: '[data-testid="author"]', // groups: who sent it, on the first of a run
+  voice: '[data-testid="ptt_audio_body"]',
+  voiceLength: '[aria-valuetext]', // "0:00/0:11"
   popup: '[data-testid="confirm-popup"]',
 }
 const USE_HERE = /^(use here|usar aquí)$/i
@@ -67,14 +70,17 @@ function readRows(rows, SEL) {
     const id = row.dataset.id
     if (!row.querySelector(SEL.bubble)) return { id, mine: null }
     const ticks = [...row.querySelectorAll(SEL.ticks)].some(t => /read|sent|deliver|check|pending|time/i.test(t.textContent))
+    const mine = ticks || !!row.querySelector(SEL.mine)
     const body = row.querySelector(SEL.body)
-    const text = body?.querySelector(SEL.text)?.cloneNode(true)
-    text?.querySelectorAll('img[alt]').forEach(img => img.replaceWith(img.alt)) // emojis are images
-    return {
-      id,
-      mine: ticks || !!row.querySelector(SEL.mine),
-      meta: body?.dataset.prePlainText ?? '',
-      text: text?.textContent.trim() ?? '',
+    if (!body) {
+      // Voice notes, photos, stickers: no text to copy, so say what it is and who sent it.
+      const author = row.querySelector(SEL.author)?.textContent.trim()
+      const length = row.querySelector(SEL.voiceLength)?.getAttribute('aria-valuetext')?.split('/')[1]
+      const voice = row.querySelector(SEL.voice) ? `voice message${length ? ` (${length})` : ''}` : ''
+      return { id, mine, meta: author ? `${author}: ` : '', text: voice }
     }
+    const text = body.querySelector(SEL.text)?.cloneNode(true)
+    text?.querySelectorAll('img[alt]').forEach(img => img.replaceWith(img.alt)) // emojis are images
+    return { id, mine, meta: body.dataset.prePlainText ?? '', text: text?.textContent.trim() ?? '' }
   })
 }
