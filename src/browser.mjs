@@ -4,8 +4,10 @@ import { chromium } from 'playwright'
 
 export const uaFile = profileDir => path.join(profileDir, 'ua.txt')
 
-export async function launch({ profileDir, headless }) {
+// browser: Playwright's own chromium, or your installed Google Chrome or Edge.
+export async function launch({ profileDir, headless, browser = 'chromium' }) {
   return chromium.launchPersistentContext(profileDir, {
+    channel: browser === 'chromium' ? undefined : browser,
     headless,
     // Headless Chromium calls itself "HeadlessChrome" and WhatsApp won't load,
     // so it reuses the user agent saved at login.

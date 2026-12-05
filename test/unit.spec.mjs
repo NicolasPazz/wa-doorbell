@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test'
 import { fresh, inHours, summary } from '../src/messages.mjs'
 import { loadConfig, ConfigError } from '../src/config.mjs'
 import { createLog } from '../src/log.mjs'
+import { startupScript } from '../src/autostart.mjs'
 
 const rows = [
   { id: 'sys', mine: null },
@@ -80,6 +81,23 @@ test('config: cli defaults', () => {
 test('config: task ids and webhook URLs count as secrets', () => {
   const c = loadConfig({ ...env, WEBHOOK_URL: 'https://api.example.com/routines/trig_Hook0123456789/fire' }, '/app')
   expect(c.secrets).toEqual(expect.arrayContaining(['trig_Hook0123456789', 'https://api.example.com/routines/trig_Hook0123456789/fire']))
+})
+
+test('config: BROWSER, with a profile folder for each', () => {
+  expect(loadConfig(env, '/app')).toMatchObject({ browser: 'chromium', profileDir: path.resolve('/app/profile/chromium') })
+  expect(loadConfig({ ...env, BROWSER: 'Chrome' }, '/app')).toMatchObject({ browser: 'chrome', profileDir: path.resolve('/app/profile/chrome') })
+  expect(() => loadConfig({ ...env, BROWSER: 'firefox' }, '/app')).toThrow('chromium, chrome or msedge')
+})
+
+test('config: HEADLESS and CLAUDE_LEAN are true unless you say no', () => {
+  expect(loadConfig(env, '/app')).toMatchObject({ headless: true, claudeLean: true })
+  expect(loadConfig({ ...env, HEADLESS: 'false', CLAUDE_LEAN: 'NO' }, '/app')).toMatchObject({ headless: false, claudeLean: false })
+  expect(() => loadConfig({ ...env, HEADLESS: 'maybe' }, '/app')).toThrow('HEADLESS should be true or false')
+})
+
+test('autostart: a hidden window that starts the doorbell from its folder', () => {
+  expect(startupScript('F:\\Dev\\wa-doorbell', 'C:\\Program Files\\nodejs\\node.exe')).toBe(
+    'CreateObject("WScript.Shell").Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0\r\n')
 })
 
 test('logs never show the chat link or the token', () => {

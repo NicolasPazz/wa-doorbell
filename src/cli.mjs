@@ -4,7 +4,7 @@ import { exec, execFile } from 'node:child_process'
 // Starts a scheduled task through the Claude Code CLI, like pressing "Run now":
 // its RemoteTrigger tool can do it, and it's the only tool the CLI gets here.
 // Needs `claude` installed and logged in with your claude.ai account.
-export async function runTrigger({ claudeBin, claudeModel, claudeCwd, triggerId, taskName, timeoutMs }) {
+export async function runTrigger({ claudeBin, claudeModel, claudeLean, claudeCwd, triggerId, taskName, timeoutMs }) {
   const prompt =
     `Use the RemoteTrigger tool with action run and trigger_id ${triggerId} to start the scheduled task '${taskName}' right now. ` +
     'Do nothing else. Answer with a single line: STARTED and the session id if it started, or FAILED and the reason if it did not.'
@@ -15,6 +15,9 @@ export async function runTrigger({ claudeBin, claudeModel, claudeCwd, triggerId,
     '--model', claudeModel,
     '--max-turns', '5',
     '--output-format', 'json',
+    // Most of what a call costs is the context the CLI loads by itself: its long
+    // system prompt, MCP servers and connectors. None of that is needed to press a button.
+    ...(claudeLean ? ['--strict-mcp-config', '--system-prompt', 'You start scheduled tasks with the RemoteTrigger tool and do nothing else.'] : []),
   ]
   fs.mkdirSync(claudeCwd, { recursive: true })
   const opts = { cwd: claudeCwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 10e6 }
@@ -31,7 +34,8 @@ export async function runTrigger({ claudeBin, claudeModel, claudeCwd, triggerId,
   if (res.is_error || res.permission_denials?.length) throw new Error(`claude couldn't run it (${res.subtype ?? 'error'})`)
   const line = String(res.result ?? '').trim()
   if (!/^STARTED\b/i.test(line)) throw new Error(`claude says: ${line.split('\n')[0].slice(0, 200) || 'nothing'}`)
-  return line.match(/\b(cse|session)_\w+/)?.[0] ?? null
+  const cost = typeof res.total_cost_usd === 'number' ? `US$${res.total_cost_usd.toFixed(3)} of usage` : ''
+  return [line.match(/\b(cse|session)_\w+/)?.[0], cost].filter(Boolean).join(', ') || null
 }
 
 // A .cmd (claude installed with npm on Windows) only runs through cmd.exe, which

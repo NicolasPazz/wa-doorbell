@@ -18,9 +18,11 @@ const ENGLISH = [
   ['Ejecutar ahora', 'Run now'], ['Usar aquí', 'Use here'], ['Cerrar', 'Close'], ['Tú:', 'You:'],
   ['Leído', 'Read'], ['Entregado', 'Delivered'], ['Historial', 'History'], ['Activo', 'Active'],
 ]
-const serve = (name, lang) => route => {
+const serve = (name, lang, slow) => route => {
   let body = fs.readFileSync(path.join(import.meta.dirname, 'fixtures', `${name}.html`), 'utf8')
   if (lang === 'en') for (const [es, en] of ENGLISH) body = body.replaceAll(es, en)
+  // A script that never arrives: the page works, but "load" never fires.
+  if (slow) body = body.replace('</body>', '<script async src="/never-loads.js"></script></body>')
   return route.fulfill({ body, contentType: 'text/html; charset=utf-8' })
 }
 
@@ -33,15 +35,18 @@ export const test = base.extend({
   // A fake WhatsApp: invite links land on invite.html and WhatsApp Web serves web.html.
   whatsapp: async ({ page, context, lang }, use) => {
     let web = 'web'
+    let slow = false
     const visited = []
     await context.route('https://chat.whatsapp.com/**', serve('invite', lang))
     await context.route('https://web.whatsapp.com/**', route => {
+      if (route.request().url().endsWith('/never-loads.js')) return new Promise(() => {})
       visited.push(route.request().url())
-      return serve(web, lang)(route)
+      return serve(web, lang, slow)(route)
     })
     await use({
       visited,
       logOut: () => (web = 'qr'),
+      neverLoads: () => (slow = true),
       add: msg => page.evaluate(m => window.addMessage(m), msg),
       showUseHere: () => page.evaluate(() => window.showUseHere()),
       usedHere: () => page.evaluate(() => !!window.usedHere),

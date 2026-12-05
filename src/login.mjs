@@ -7,17 +7,21 @@ import { ScheduledTaskPage } from './pages/ScheduledTaskPage.mjs'
 // and waits until you're logged in to both. What's already logged in just passes.
 // The sessions stay in their own profile folder, apart from your browser.
 export async function login({ config, log }) {
-  const { profileDir, ringBy, taskUrl } = config
-  const ctx = await launch({ profileDir, headless: false })
+  const { profileDir, ringBy, taskUrl, timeoutMs, browser } = config
+  const go = (page, url) =>
+    page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs }).catch(() => {
+      throw new Error(`${new URL(url).hostname} didn't load. If it opens in your usual browser, try BROWSER=chrome or BROWSER=msedge in .env`)
+    })
+  const ctx = await launch({ profileDir, headless: false, browser })
   try {
     const whatsapp = ctx.pages()[0] ?? (await ctx.newPage())
-    await whatsapp.goto('https://web.whatsapp.com/')
+    await go(whatsapp, 'https://web.whatsapp.com/')
     log.info('Log in to WhatsApp: scan the QR from your phone (Linked devices > Link a device)')
     const done = [new WhatsAppPage(whatsapp).waitLinked().then(() => log.ok('WhatsApp is ready'))]
 
     if (ringBy === 'web') {
       const claude = await ctx.newPage()
-      await claude.goto(taskUrl)
+      await go(claude, taskUrl)
       log.info('Log in to Claude in the other tab (if Google says no, use your email)')
       done.push(new ScheduledTaskPage(claude).waitLoggedIn(taskUrl).then(() => log.ok('Claude is ready')))
     }

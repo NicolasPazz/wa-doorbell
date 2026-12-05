@@ -11,8 +11,8 @@ export class InvitePage {
   }
 
   // The button opens a new tab, so follow its link in this one instead.
-  async continueToWeb() {
+  async continueToWeb(timeout) {
     const href = await this.webButton.getAttribute('href')
-    await this.page.goto(new URL(href, this.page.url()).href)
+    await this.page.goto(new URL(href, this.page.url()).href, { waitUntil: 'domcontentloaded', timeout })
   }
 }
