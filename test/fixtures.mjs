@@ -135,6 +135,7 @@ export const test = base.extend({
       BUSY_MIN: '10',
       TIMEOUT_SEC: '10',
       SETTLE_SEC: '0',
+      RELOAD_HOURS: '0', // the fake WhatsApp forgets added messages on reload
       STATE_FILE: testInfo.outputPath('state.json'),
       ...env,
     }, testInfo.outputDir)),

@@ -59,6 +59,8 @@ export function loadConfig(env, dir) {
     claudeModel: env.CLAUDE_MODEL || 'haiku',
     claudeLean: bool('CLAUDE_LEAN', true),
     headless: bool('HEADLESS', true),
+    saveMemory: bool('SAVE_MEMORY', true),
+    reloadMs: number('RELOAD_HOURS', 6, 3600e3),
     // An empty folder, so the CLI doesn't pick up any project's CLAUDE.md or settings.
     claudeCwd: path.resolve(dir, env.CLAUDE_CWD || path.join(root, 'claude-cwd')),
     quietMs: min('QUIET_MIN', 5),

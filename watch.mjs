@@ -27,14 +27,14 @@ log = createLog({ secrets: config.secrets })
 const { profileDir } = config
 
 async function logIn() {
-  await login({ config, log }).catch(() => fail('The login window closed before you finished.'))
+  await login({ config, log }).catch(e => fail(/closed/.test(e.message) ? 'The login window closed before you finished.' : e.message))
 }
 
 // Closing the browser on purpose (to log in) isn't a crash.
 let closing = false
 process.once('SIGINT', () => (closing = true))
 async function start() {
-  const ctx = await launch({ profileDir, headless: config.headless, browser: config.browser }).catch(e => fail(e.message.split('\n')[0]))
+  const ctx = await launch({ profileDir, headless: config.headless, browser: config.browser, saveMemory: config.saveMemory }).catch(e => fail(e.message.split('\n')[0]))
   ctx.on('close', () => closing || fail('The browser closed.'))
   return ctx
 }
