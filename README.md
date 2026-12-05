@@ -14,7 +14,7 @@ It runs WhatsApp Web in a headless browser, goes straight to that chat through i
 - Your own messages never ring it, so a task that replies in the chat won't wake itself up.
 - If WhatsApp says it's open in another window, it waits 10 minutes without touching anything, clicks **Use here** and carries on. If it gets kicked out again, same thing.
 - If WhatsApp (or Claude, with `RING_BY=web`) logs it out, it opens a window and asks you to log in again.
-- Images and video don't load, to keep the browser as light as possible.
+- It only reads text, so photos, videos, voice notes and profile pictures never load, and it reloads WhatsApp every few hours so it doesn't keep growing.
 
 ## Setup
 
@@ -91,6 +91,8 @@ Everything goes in `.env`:
 | `QUIET_HOURS` | | e.g. `23-8`: no rings at night |
 | `BUSY_MIN` | `10` | How long to wait when WhatsApp is open in another window |
 | `HEADLESS` | `true` | `false` shows the browser, to watch what it does |
+| `SAVE_MEMORY` | `true` | No media, no service worker and Chrome's low-memory mode |
+| `RELOAD_HOURS` | `6` | Reload WhatsApp every this many hours, `0` never |
 | `BROWSER` | `chromium` | `chromium` (Playwright's, the lightest), `chrome` or `msedge` (the ones you have installed, each with its own profile). If WhatsApp doesn't load in one, try another |
 | `POLL_SEC` | `10` | How often it looks at the chat |
 | `RETRY_SEC` | `30` | How long to wait after something goes wrong |

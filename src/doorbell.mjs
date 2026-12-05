@@ -39,6 +39,7 @@ export class Doorbell {
     await this.sleep(settleMs)
     this.title = await this.whatsapp.chatTitle()
     this.open = true
+    this.openedAt = this.now()
     this.log.info(`watching ${this.title}`)
   }
 
@@ -51,6 +52,11 @@ export class Doorbell {
       await this.whatsapp.useHere()
       this.open = false
       return
+    }
+    // WhatsApp Web keeps growing over the days. A reload every few hours sets it back.
+    if (this.open && this.config.reloadMs && this.now() - this.openedAt >= this.config.reloadMs) {
+      this.log.info('reloading WhatsApp so it doesn\'t keep growing')
+      this.open = false
     }
     if (!this.open || !(await this.whatsapp.isChatOpen())) await this.openChat()
 

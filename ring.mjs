@@ -32,7 +32,7 @@ async function clickRunNow(config) {
   const { launch, uaFile } = await import('./src/browser.mjs')
   const { Doorbell } = await import('./src/doorbell.mjs')
   if (!fs.existsSync(uaFile(config.profileDir))) throw new Error('Not logged in yet. Run: npm run login')
-  const ctx = await launch({ profileDir: config.profileDir, headless: true, browser: config.browser })
+  const ctx = await launch({ profileDir: config.profileDir, headless: true, browser: config.browser, saveMemory: config.saveMemory })
   try {
     return await new Doorbell({ page: ctx.pages()[0] ?? (await ctx.newPage()), config, log }).runTask()
   } finally {

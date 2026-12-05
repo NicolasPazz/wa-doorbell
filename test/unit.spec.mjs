@@ -96,8 +96,9 @@ test('config: BROWSER, with a profile folder for each', () => {
   expect(() => loadConfig({ ...env, BROWSER: 'firefox' }, '/app')).toThrow('chromium, chrome or msedge')
 })
 
-test('config: HEADLESS and CLAUDE_LEAN are true unless you say no', () => {
-  expect(loadConfig(env, '/app')).toMatchObject({ headless: true, claudeLean: true })
+test('config: HEADLESS, SAVE_MEMORY and CLAUDE_LEAN are true unless you say no', () => {
+  expect(loadConfig(env, '/app')).toMatchObject({ headless: true, saveMemory: true, claudeLean: true, reloadMs: 6 * 3600e3 })
+  expect(loadConfig({ ...env, RELOAD_HOURS: '0', SAVE_MEMORY: 'false' }, '/app')).toMatchObject({ reloadMs: 0, saveMemory: false })
   expect(loadConfig({ ...env, HEADLESS: 'false', CLAUDE_LEAN: 'NO' }, '/app')).toMatchObject({ headless: false, claudeLean: false })
   expect(() => loadConfig({ ...env, HEADLESS: 'maybe' }, '/app')).toThrow('HEADLESS should be true or false')
 })

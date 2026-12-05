@@ -148,6 +148,21 @@ test('opens the chat even if WhatsApp never finishes loading', async ({ bell, wh
   expect(logs.join('\n')).toContain('watching Family')
 })
 
+test.describe('with RELOAD_HOURS=6', () => {
+  test.use({ env: { RELOAD_HOURS: '6' } })
+
+  test('reloads WhatsApp every 6 hours', async ({ bell, clock, logs }) => {
+    await bell.tick()
+    clock.advance(5 * 60 + 59)
+    await bell.tick()
+    expect(logs.filter(l => l.includes('opening the chat'))).toHaveLength(1)
+    clock.advance(1)
+    await bell.tick()
+    expect(logs.join('\n')).toContain('reloading WhatsApp')
+    expect(logs.filter(l => l.includes('opening the chat'))).toHaveLength(2)
+  })
+})
+
 test('gives up when WhatsApp logged the device out', async ({ bell, whatsapp }) => {
   whatsapp.logOut()
   await expect(bell.tick()).rejects.toThrow(LoggedOutError)
