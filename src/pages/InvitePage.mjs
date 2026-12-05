@@ -3,7 +3,8 @@
 export class InvitePage {
   constructor(page) {
     this.page = page
-    this.webButton = page.locator('#whatsapp-web-button')
+    // The real page has two (one per layout), with the same id.
+    this.webButton = page.locator('#whatsapp-web-button').first()
   }
 
   async isShown() {

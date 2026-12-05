@@ -36,7 +36,7 @@ The first time, a window opens: scan the WhatsApp QR from your phone (Linked dev
 
 Names aren't unique (you probably have three chats called "Mom"), so `CHAT` only takes links:
 
-- **Group:** Group info > Invite via link > Copy link. Something like `https://chat.whatsapp.com/AbCdEf...`. It clicks through the "Continue to WhatsApp Web" page on its own.
+- **Group:** Group info > Invite via link > Copy link. Something like `https://chat.whatsapp.com/AbCdEf...`. It goes straight to WhatsApp Web with the invite code, skipping the page that tries to open the WhatsApp app.
 - **Contact:** `https://web.whatsapp.com/send?phone=5491112345678`, the number with country code and no `+`.
 
 ## The task
@@ -51,6 +51,10 @@ Three ways to run it. `RING_BY` picks, and you can keep all three in `.env` and 
   ```
 
 - **`RING_BY=web`**: put the task's address in `TASK_URL`, like `https://claude.ai/scheduled-task/trig_...`. It opens it in a new tab, clicks **Run now** and closes the tab. It needs its own Claude login, which the login window asks for.
+
+`npm run ring` checks the setup with one real run, and shows what it cost:
+
+![npm run ring with RING_BY=cli](screenshot-ring.png)
 
 ## Not wasting runs
 

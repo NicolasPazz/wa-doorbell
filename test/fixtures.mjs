@@ -37,7 +37,11 @@ export const test = base.extend({
     let web = 'web'
     let slow = false
     const visited = []
-    await context.route('https://chat.whatsapp.com/**', serve('invite', lang))
+    const invites = []
+    await context.route('https://chat.whatsapp.com/**', route => {
+      invites.push(route.request().url())
+      return serve('invite', lang)(route)
+    })
     await context.route('https://web.whatsapp.com/**', route => {
       if (route.request().url().endsWith('/never-loads.js')) return new Promise(() => {})
       visited.push(route.request().url())
@@ -45,6 +49,7 @@ export const test = base.extend({
     })
     await use({
       visited,
+      invites,
       logOut: () => (web = 'qr'),
       neverLoads: () => (slow = true),
       add: msg => page.evaluate(m => window.addMessage(m), msg),
