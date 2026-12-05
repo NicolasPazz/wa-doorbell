@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { test as base, expect } from '@playwright/test'
@@ -7,18 +8,34 @@ import { createStore } from '../src/store.mjs'
 import { Doorbell } from '../src/doorbell.mjs'
 
 export const INVITE = 'https://chat.whatsapp.com/TestInvite0123456789'
+export const TASK = 'https://claude.ai/scheduled-task/trig_TestTask0123456789'
 export const TOKEN = 'test-token-0123456789'
-const html = name => path.join(import.meta.dirname, 'fixtures', `${name}.html`)
+
+// The fixture pages are in Spanish, like the real ones they were copied from.
+// With lang: 'en' they're served translated, so every test can run in both.
+const ENGLISH = [
+  ['Ejecutar ahora', 'Run now'], ['Usar aquí', 'Use here'], ['Cerrar', 'Close'], ['Tú:', 'You:'],
+  ['Leído', 'Read'], ['Entregado', 'Delivered'], ['Historial', 'History'], ['Activo', 'Active'],
+]
+const serve = (name, lang) => route => {
+  let body = fs.readFileSync(path.join(import.meta.dirname, 'fixtures', `${name}.html`), 'utf8')
+  if (lang === 'en') for (const [es, en] of ENGLISH) body = body.replaceAll(es, en)
+  return route.fulfill({ body, contentType: 'text/html; charset=utf-8' })
+}
 
 export const test = base.extend({
+  lang: ['es', { option: true }],
+  quietHours: ['', { option: true }],
+  ringBy: ['webhook', { option: true }],
+
   // A fake WhatsApp: invite links land on invite.html and WhatsApp Web serves web.html.
-  whatsapp: async ({ page }, use) => {
+  whatsapp: async ({ page, context, lang }, use) => {
     let web = 'web'
     const visited = []
-    await page.route('https://chat.whatsapp.com/**', route => route.fulfill({ path: html('invite') }))
-    await page.route('https://web.whatsapp.com/**', route => {
+    await context.route('https://chat.whatsapp.com/**', serve('invite', lang))
+    await context.route('https://web.whatsapp.com/**', route => {
       visited.push(route.request().url())
-      return route.fulfill({ path: html(web) })
+      return serve(web, lang)(route)
     })
     await use({
       visited,
@@ -27,6 +44,18 @@ export const test = base.extend({
       showUseHere: () => page.evaluate(() => window.showUseHere()),
       usedHere: () => page.evaluate(() => !!window.usedHere),
     })
+  },
+
+  // A fake claude.ai with one scheduled task. Counts the runs it starts.
+  claude: async ({ context, lang }, use) => {
+    let view = 'task'
+    let runs = 0
+    await context.route('https://claude.ai/**', route => {
+      if (!route.request().url().endsWith('/api/run')) return serve(view, lang)(route)
+      runs++
+      return route.fulfill({ json: { id: `cse_test000${runs}` } })
+    })
+    await use({ runs: () => runs, logOut: () => (view = 'claude-login') })
   },
 
   // A webhook that records what it gets.
@@ -58,13 +87,10 @@ export const test = base.extend({
 
   logs: async ({}, use) => use([]),
 
-  quietHours: ['', { option: true }],
-
-  config: async ({ webhook, quietHours }, use, testInfo) =>
+  config: async ({ webhook, quietHours, ringBy }, use, testInfo) =>
     use(loadConfig({
       CHAT: INVITE,
-      WEBHOOK_URL: webhook.url,
-      WEBHOOK_TOKEN: TOKEN,
+      ...(ringBy === 'task' ? { TASK_URL: TASK } : { WEBHOOK_URL: webhook.url, WEBHOOK_TOKEN: TOKEN }),
       QUIET_HOURS: quietHours,
       QUIET_MIN: '5',
       COOLDOWN_MIN: '30',
@@ -74,7 +100,7 @@ export const test = base.extend({
       STATE_FILE: testInfo.outputPath('state.json'),
     }, testInfo.outputDir)),
 
-  bell: async ({ page, whatsapp, config, clock, logs }, use) =>
+  bell: async ({ page, whatsapp, claude, config, clock, logs }, use) =>
     use(new Doorbell({
       page,
       config,

@@ -1,5 +1,8 @@
+import { LoggedOutError } from '../errors.mjs'
+
 // Every WhatsApp Web selector lives in this file. When WhatsApp changes its
 // HTML and the doorbell goes quiet, this is the place to fix.
+// Works with WhatsApp in English or Spanish.
 const SEL = {
   app: '#pane-side',
   qr: 'canvas[aria-label*="QR" i], [data-ref] canvas',
@@ -15,12 +18,6 @@ const SEL = {
 }
 const USE_HERE = /^(use here|usar aquí)$/i
 
-export class LoggedOutError extends Error {
-  constructor() {
-    super('WhatsApp logged this device out. Run: npm run login')
-  }
-}
-
 export class WhatsAppPage {
   constructor(page) {
     this.page = page
@@ -29,7 +26,7 @@ export class WhatsAppPage {
 
   async waitReady(timeout) {
     await this.page.waitForSelector(`${SEL.app}, ${SEL.qr}`, { timeout })
-    if (await this.page.locator(SEL.qr).count()) throw new LoggedOutError()
+    if (await this.page.locator(SEL.qr).count()) throw new LoggedOutError('WhatsApp logged this device out')
   }
 
   waitLinked() {
