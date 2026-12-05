@@ -29,10 +29,10 @@ export class Doorbell {
   }
 
   async openChat() {
-    const { chat, timeoutMs, settleMs } = this.config
+    const { chatUrl, timeoutMs, settleMs } = this.config
     this.log.info('opening the chat')
     // Not waiting for "load": WhatsApp Web can take minutes to fire it. waitReady waits for what matters.
-    await this.page.goto(chat, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
+    await this.page.goto(chatUrl, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
     if (await this.invite.isShown()) await this.invite.continueToWeb(timeoutMs)
     await this.whatsapp.waitReady(timeoutMs)
     await this.whatsapp.waitChat(timeoutMs)

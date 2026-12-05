@@ -25,7 +25,8 @@ export function loadConfig(env, dir) {
   const browser = (env.BROWSER || 'chromium').toLowerCase()
   if (!['chromium', 'chrome', 'msedge'].includes(browser)) problems.push('BROWSER should be chromium, chrome or msedge')
   const root = path.resolve(dir, env.PROFILE_DIR || 'profile')
-  if (!isLink(chat, h => h === 'wa.me' || h.endsWith('whatsapp.com'))) problems.push('CHAT should be the chat link: https://chat.whatsapp.com/... for a group, https://web.whatsapp.com/send?phone=... for a contact')
+  const chatOk = isLink(chat, h => h === 'wa.me' || h.endsWith('whatsapp.com'))
+  if (!chatOk) problems.push('CHAT should be the chat link: https://chat.whatsapp.com/... for a group, https://web.whatsapp.com/send?phone=... for a contact')
 
   // With only one way set up, that's the one. With more, RING_BY picks.
   const ready = Object.keys(RINGS).filter(k => env[RINGS[k]])
@@ -46,6 +47,7 @@ export function loadConfig(env, dir) {
 
   const config = {
     chat,
+    chatUrl: chatOk ? webLink(chat) : '',
     ringBy,
     taskUrl,
     webhookUrl,
@@ -78,6 +80,16 @@ export function loadConfig(env, dir) {
   config.secrets = [chat, id(chat), taskUrl, webhookUrl, config.webhookToken, triggerId, ...`${taskUrl} ${webhookUrl}`.match(/trig_\w+/g) ?? []]
     .filter(s => s.length >= 6)
   return Object.freeze(config)
+}
+
+// Invite and wa.me links land on a page that tries to open the WhatsApp app, and
+// the browser stops to ask about it. Going straight to WhatsApp Web skips all that.
+function webLink(s) {
+  const u = new URL(s)
+  const last = u.pathname.split('/').filter(Boolean).at(-1) ?? ''
+  if (u.hostname === 'chat.whatsapp.com') return `https://web.whatsapp.com/accept?code=${last}`
+  if (u.hostname === 'wa.me') return `https://web.whatsapp.com/send?phone=${last.replace(/\D/g, '')}`
+  return s
 }
 
 function isLink(s, host) {

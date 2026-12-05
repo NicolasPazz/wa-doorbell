@@ -22,9 +22,10 @@ async function another(bell, whatsapp, clock, min) {
   await bell.tick()
 }
 
-test('opens the chat through the invite link and stays quiet', async ({ bell, whatsapp, webhook, logs }) => {
+test('goes straight to WhatsApp Web with the invite code and stays quiet', async ({ bell, whatsapp, webhook, logs }) => {
   await bell.tick()
-  expect(whatsapp.visited[0]).toContain('web.whatsapp.com/accept?code=TestInvite0123456789')
+  expect(whatsapp.visited[0]).toBe('https://web.whatsapp.com/accept?code=TestInvite0123456789')
+  expect(whatsapp.invites).toHaveLength(0) // the invite page tries to open the app, so it's skipped
   expect(logs.join('\n')).toContain('watching Family')
   expect(bell.store.get().lastId).toBe('3A0000000000000000A3')
   expect(webhook.calls).toHaveLength(0)

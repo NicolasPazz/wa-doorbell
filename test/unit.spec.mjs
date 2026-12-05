@@ -50,6 +50,13 @@ test('config: says everything that is wrong at once', () => {
   }
 })
 
+test('config: invite and wa.me links go straight to WhatsApp Web', () => {
+  const url = CHAT => loadConfig({ ...env, CHAT }, '/app').chatUrl
+  expect(url('https://chat.whatsapp.com/AbC123def456?s=cl&p=i')).toBe('https://web.whatsapp.com/accept?code=AbC123def456')
+  expect(url('https://wa.me/5491100000000')).toBe('https://web.whatsapp.com/send?phone=5491100000000')
+  expect(url('https://web.whatsapp.com/send?phone=5491100000000')).toBe('https://web.whatsapp.com/send?phone=5491100000000')
+})
+
 test('config: a contact link works too', () => {
   const c = loadConfig({ ...env, CHAT: 'https://web.whatsapp.com/send?phone=5491100000000' }, '/app')
   expect(c.secrets).toContain('5491100000000')
