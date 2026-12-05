@@ -1,5 +1,7 @@
 import { InvitePage } from './pages/InvitePage.mjs'
 import { WhatsAppPage } from './pages/WhatsAppPage.mjs'
+import { ScheduledTaskPage } from './pages/ScheduledTaskPage.mjs'
+import { LoggedOutError } from './errors.mjs'
 import { fresh, inHours, summary } from './messages.mjs'
 import { postWebhook } from './webhook.mjs'
 
@@ -69,15 +71,33 @@ export class Doorbell {
   }
 
   async ring(news, lastId) {
-    const { webhookUrl, webhookToken, cooldownMs } = this.config
     this.store.save({ lastFire: this.now() })
     try {
-      const res = await postWebhook({ url: webhookUrl, token: webhookToken, text: summary(this.title, news) })
+      const run = this.config.taskUrl ? await this.runTask() : await this.callWebhook(news)
       this.store.save({ lastId })
       this.seen = 0
-      this.log.ok(`rang${res.claude_code_session_url ? ` ${res.claude_code_session_url}` : ''}`)
+      this.log.ok(`rang${run ? ` ${run}` : ''}`)
     } catch (e) {
-      this.log.error(`${e.message}, trying again in ${cooldownMs / 60e3} min`)
+      if (e instanceof LoggedOutError) throw e
+      this.log.error(`${e.message.split('\n')[0]}, trying again in ${this.config.cooldownMs / 60e3} min`)
     }
+  }
+
+  // Opens the task in its own tab, clicks "Run now" and closes the tab.
+  async runTask() {
+    const tab = await this.page.context().newPage()
+    try {
+      const task = new ScheduledTaskPage(tab)
+      await task.open(this.config.taskUrl, this.config.timeoutMs)
+      return await task.runNow()
+    } finally {
+      await tab.close()
+    }
+  }
+
+  async callWebhook(news) {
+    const { webhookUrl, webhookToken } = this.config
+    const res = await postWebhook({ url: webhookUrl, token: webhookToken, text: summary(this.title, news) })
+    return res.claude_code_session_url
   }
 }

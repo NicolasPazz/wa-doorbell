@@ -15,13 +15,19 @@ export function loadConfig(env, dir) {
   const sec = (name, def) => number(name, def, 1e3)
 
   const chat = env.CHAT ?? ''
-  if (!isChatLink(chat)) problems.push('CHAT should be the chat link: https://chat.whatsapp.com/... for a group, https://web.whatsapp.com/send?phone=... for a contact')
-  if (!/^https?:\/\/\S+$/.test(env.WEBHOOK_URL ?? '')) problems.push('WEBHOOK_URL should be an http(s) URL')
+  const taskUrl = env.TASK_URL ?? ''
+  const webhookUrl = env.WEBHOOK_URL ?? ''
+  if (!isLink(chat, h => h === 'wa.me' || h.endsWith('whatsapp.com'))) problems.push('CHAT should be the chat link: https://chat.whatsapp.com/... for a group, https://web.whatsapp.com/send?phone=... for a contact')
+  if (!taskUrl && !webhookUrl) problems.push('Set TASK_URL (a claude.ai scheduled task) or WEBHOOK_URL')
+  if (taskUrl && webhookUrl) problems.push('Set TASK_URL or WEBHOOK_URL, not both')
+  if (taskUrl && !isLink(taskUrl, h => h === 'claude.ai')) problems.push('TASK_URL should be the scheduled task page, https://claude.ai/...')
+  if (webhookUrl && !/^https?:\/\/\S+$/.test(webhookUrl)) problems.push('WEBHOOK_URL should be an http(s) URL')
   if (env.QUIET_HOURS && !/^([01]?\d|2[0-3])-([01]?\d|2[0-3])$/.test(env.QUIET_HOURS)) problems.push('QUIET_HOURS should look like 23-8')
 
   const config = {
     chat,
-    webhookUrl: env.WEBHOOK_URL,
+    taskUrl,
+    webhookUrl,
     webhookToken: env.WEBHOOK_TOKEN ?? '',
     quietMs: min('QUIET_MIN', 5),
     cooldownMs: min('COOLDOWN_MIN', 30),
@@ -36,21 +42,22 @@ export function loadConfig(env, dir) {
   }
   if (problems.length) throw new ConfigError(problems.join('\n'))
   // Anything that shouldn't end up in a log file.
-  config.secrets = [chat, chatCode(chat), config.webhookToken].filter(s => s.length >= 6)
+  config.secrets = [chat, id(chat), taskUrl, id(taskUrl), config.webhookToken].filter(s => s.length >= 6)
   return Object.freeze(config)
 }
 
-function isChatLink(s) {
+function isLink(s, host) {
   try {
     const u = new URL(s)
-    return u.protocol === 'https:' && (u.hostname === 'wa.me' || u.hostname.endsWith('whatsapp.com'))
+    return u.protocol === 'https:' && host(u.hostname)
   } catch {
     return false
   }
 }
 
-// The invite code or the phone number: whatever identifies the chat.
-function chatCode(s) {
+// The invite code, phone number or task id: whatever identifies it.
+function id(s) {
+  if (!s) return ''
   const u = new URL(s)
   return u.searchParams.get('phone') ?? u.pathname.split('/').filter(Boolean).at(-1) ?? ''
 }

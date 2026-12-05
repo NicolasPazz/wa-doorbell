@@ -16,6 +16,7 @@ export async function launch({ profileDir, headless }) {
       '--disable-extensions',
       '--mute-audio',
       '--renderer-process-limit=1',
+      '--disable-blink-features=AutomationControlled', // or claude.ai's login may refuse the browser
       ...(headless ? ['--blink-settings=imagesEnabled=false'] : []),
     ],
   })

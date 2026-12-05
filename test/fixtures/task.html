@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- A trimmed copy of a claude.ai scheduled task page. Fake task. -->
+<html lang="es">
+<head><meta charset="utf-8"><title>Claude</title></head>
+<body>
+  <h1>Family group check</h1>
+  <span data-testid="routine-status-word">Activo</span>
+  <button type="button" data-cds="Button" id="run"><span><span data-cds="Icon" aria-hidden="true"></span>Ejecutar ahora</span></button>
+  <span role="switch" aria-checked="true" aria-label="Habilitar programación"></span>
+  <nav><ul role="list"><li><a href="/chat/some-other-chat">Some other chat</a></li></ul></nav>
+  <div>
+    <h2>Historial</h2>
+    <div role="status" aria-live="polite"></div>
+    <ul role="list">
+      <li><a href="/cowork/cse_test0000"><span>ayer a las 8:48 p.m.</span></a></li>
+    </ul>
+  </div>
+  <h2>Instrucciones</h2>
+  <button type="button" aria-label="Ver instrucciones">Check the family group for new messages.</button>
+  <script>
+    document.getElementById('run').onclick = async () => {
+      const { id } = await (await fetch('/api/run', { method: 'POST' })).json()
+      document.querySelector('div > ul[role=list]').insertAdjacentHTML('afterbegin',
+        `<li><a href="/cowork/${id}"><span>hoy · Manual</span></a></li>`)
+    }
+  </script>
+</body>
+</html>

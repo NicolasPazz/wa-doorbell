@@ -1,8 +1,18 @@
 import { test, expect, TOKEN } from './fixtures.mjs'
-import { LoggedOutError } from '../src/pages/WhatsAppPage.mjs'
+import { LoggedOutError } from '../src/errors.mjs'
 
 const incoming = text => ({ mine: false, who: 'Ana', text })
 const mine = text => ({ mine: true, who: 'Sam', text })
+
+// Opens the chat, gets a message and lets the chat go quiet.
+async function oneMessage(bell, whatsapp, clock, text = 'hi') {
+  await bell.tick()
+  const id = await whatsapp.add(incoming(text))
+  await bell.tick()
+  clock.advance(5)
+  await bell.tick()
+  return id
+}
 
 test('opens the chat through the invite link and stays quiet', async ({ bell, whatsapp, webhook, logs }) => {
   await bell.tick()
@@ -37,12 +47,8 @@ test('rings once the chat goes quiet, never for my own messages', async ({ bell,
 })
 
 test('waits for the cooldown and keeps messages when the webhook fails', async ({ bell, whatsapp, webhook, clock, logs }) => {
-  await bell.tick()
   webhook.answer(500)
-  const id = await whatsapp.add(incoming('the gas bill came'))
-  await bell.tick()
-  clock.advance(5)
-  await bell.tick()
+  const id = await oneMessage(bell, whatsapp, clock, 'the gas bill came')
   expect(webhook.calls).toHaveLength(1)
   expect(logs.join('\n')).toContain('the webhook answered 500, trying again in 30 min')
 
@@ -76,31 +82,60 @@ test.describe('with QUIET_HOURS=23-8', () => {
   })
 })
 
-test('when WhatsApp is open elsewhere it waits 10 min, clicks "Usar aquí" and reopens', async ({ bell, whatsapp, clock, logs }) => {
-  await bell.tick()
-  await whatsapp.showUseHere()
-  const before = clock.t
-  await bell.tick()
-  expect(clock.t - before).toBe(10 * 60e3)
-  expect(await whatsapp.usedHere()).toBe(true)
-  expect(bell.open).toBe(false)
-
-  await bell.tick()
-  expect(bell.open).toBe(true)
-  expect(logs.filter(l => l.includes('opening the chat'))).toHaveLength(2)
-})
-
 test('gives up when WhatsApp logged the device out', async ({ bell, whatsapp }) => {
   whatsapp.logOut()
   await expect(bell.tick()).rejects.toThrow(LoggedOutError)
 })
 
 test('the invite link and the token never reach the logs', async ({ bell, whatsapp, webhook, clock, logs }) => {
-  await bell.tick()
-  await whatsapp.add(incoming('hi'))
-  await bell.tick()
-  clock.advance(5)
-  await bell.tick()
+  await oneMessage(bell, whatsapp, clock)
   expect(webhook.calls).toHaveLength(1)
   expect(logs.join('\n')).not.toMatch(/TestInvite0123456789|test-token/)
+})
+
+for (const lang of ['es', 'en']) {
+  test.describe(`in ${lang}`, () => {
+    test.use({ lang })
+
+    test('when WhatsApp is open elsewhere it waits 10 min, clicks "Use here" and reopens', async ({ bell, whatsapp, clock, logs }) => {
+      await bell.tick()
+      await whatsapp.showUseHere()
+      const before = clock.t
+      await bell.tick()
+      expect(clock.t - before).toBe(10 * 60e3)
+      expect(await whatsapp.usedHere()).toBe(true)
+      expect(bell.open).toBe(false)
+
+      await bell.tick()
+      expect(bell.open).toBe(true)
+      expect(logs.filter(l => l.includes('opening the chat'))).toHaveLength(2)
+    })
+
+    test.describe('with TASK_URL', () => {
+      test.use({ ringBy: 'task' })
+
+      test('clicks "Run now" on the task in a tab of its own', async ({ bell, whatsapp, claude, clock, logs, context }) => {
+        await oneMessage(bell, whatsapp, clock)
+        expect(claude.runs()).toBe(1)
+        expect(logs.join('\n')).toContain('rang https://claude.ai/cowork/cse_test0001')
+        expect(context.pages()).toHaveLength(1)
+        expect(logs.join('\n')).not.toMatch(/TestTask0123456789/)
+      })
+    })
+  })
+}
+
+test.describe('with TASK_URL', () => {
+  test.use({ ringBy: 'task' })
+
+  test('stops when claude.ai logged you out and keeps the messages for later', async ({ bell, whatsapp, claude, clock }) => {
+    claude.logOut()
+    await bell.tick()
+    await whatsapp.add(incoming('hi'))
+    await bell.tick()
+    clock.advance(5)
+    await expect(bell.tick()).rejects.toThrow('claude.ai logged you out')
+    expect(claude.runs()).toBe(0)
+    expect(bell.store.get().lastId).toBe('3A0000000000000000A3')
+  })
 })
