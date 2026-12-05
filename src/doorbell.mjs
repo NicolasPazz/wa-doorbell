@@ -16,8 +16,9 @@ export class Doorbell {
   held = null
   title = 'the chat'
 
-  constructor({ page, config, store, log, now = Date.now, sleep = wait }) {
-    Object.assign(this, { config, store, log, now, sleep })
+  // alert: for what needs you (a login). The log, a notification, whatever the caller wires in.
+  constructor({ page, config, store, log, now = Date.now, sleep = wait, alert = msg => log.warn(msg) }) {
+    Object.assign(this, { config, store, log, now, sleep, alert })
     this.use(page)
   }
 
@@ -109,11 +110,16 @@ export class Doorbell {
       this.store.save({ lastId, fails: 0 })
       this.newest = null
       this.held = null
+      this.alerted = false
       this.log.ok(`rang${run ? ` ${run}` : ''}`)
     } catch (e) {
       if (e instanceof LoggedOutError) throw e
       this.store.save({ fails: fails + 1 })
       this.log.error(`${e.message.split('\n')[0]}, trying again in ${this.pause(fails + 1) / 60e3} min`)
+      if (e.needsLogin && !this.alerted) {
+        this.alerted = true
+        await this.alert(`${e.message}. The messages wait until then.`)
+      }
     }
   }
 

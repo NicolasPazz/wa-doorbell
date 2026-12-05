@@ -13,7 +13,7 @@ It runs WhatsApp Web in a headless browser, goes straight to that chat through i
 - When a message that isn't yours shows up, it waits 5 minutes. If another one comes in, the 5 minutes start over. Once the chat is quiet, it runs your task.
 - Your own messages never ring it, so a task that replies in the chat won't wake itself up.
 - If WhatsApp says it's open in another window, it waits 10 minutes without touching anything, clicks **Use here** and carries on. If it gets kicked out again, same thing.
-- If WhatsApp (or Claude, with `RING_BY=web`) logs it out, it opens a window and asks you to log in again.
+- If WhatsApp (or Claude, with `RING_BY=web`) logs it out, it lets you know and opens a window to log in again. Same if the claude CLI needs a new `/login`, or if the doorbell stops. See [Getting told](#getting-told).
 - It only reads text, so photos, videos, voice notes and profile pictures never load, and it reloads WhatsApp every few hours so it doesn't keep growing.
 
 ## Setup
@@ -67,6 +67,15 @@ Every ring starts a new run on your plan, so the doorbell is stingy:
 - No more than `MAX_PER_DAY` rings in 24 hours, failed ones included.
 - Nothing during `QUIET_HOURS`. Whatever arrives waits until they're over.
 
+## Getting told
+
+It runs in the background, so when it needs you it doesn't just write to the log:
+
+- **A Windows notification**, unless `DESKTOP_NOTIFY=false`.
+- **A push to `NOTIFY_URL`**, if you set it: a POST with the message as plain text. The easy way to get it on your phone is [ntfy](https://ntfy.sh): install the app, subscribe to a topic with a long random name, and set `NOTIFY_URL=https://ntfy.sh/that-name`. Anyone who knows the name can read it, but the messages are only things like "WhatsApp logged this device out".
+
+`npm run notify` sends a test one.
+
 ## Config
 
 Everything goes in `.env`:
@@ -93,6 +102,8 @@ Everything goes in `.env`:
 | `HEADLESS` | `true` | `false` shows the browser, to watch what it does |
 | `SAVE_MEMORY` | `true` | No media, no service worker and Chrome's low-memory mode |
 | `RELOAD_HOURS` | `6` | Reload WhatsApp every this many hours, `0` never |
+| `NOTIFY_URL` | | Where to POST when it needs you, like an ntfy.sh topic |
+| `DESKTOP_NOTIFY` | `true` | A Windows notification when it needs you |
 | `BROWSER` | `chromium` | `chromium` (Playwright's, the lightest), `chrome` or `msedge` (the ones you have installed, each with its own profile). If WhatsApp doesn't load in one, try another |
 | `POLL_SEC` | `10` | How often it looks at the chat |
 | `RETRY_SEC` | `30` | How long to wait after something goes wrong |

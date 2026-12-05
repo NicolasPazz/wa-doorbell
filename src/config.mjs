@@ -43,6 +43,7 @@ export function loadConfig(env, dir) {
   if (webhookUrl && !/^https?:\/\/\S+$/.test(webhookUrl)) problems.push('WEBHOOK_URL should be an http(s) URL')
   if (triggerId && !/^trig_\w+$/.test(triggerId)) problems.push('TRIGGER_ID should look like trig_01AbC...')
   if (env.CLAUDE_CWD && !fs.existsSync(path.resolve(dir, env.CLAUDE_CWD))) problems.push(`CLAUDE_CWD doesn't exist: ${env.CLAUDE_CWD}`)
+  if (env.NOTIFY_URL && !/^https?:\/\/\S+$/.test(env.NOTIFY_URL)) problems.push('NOTIFY_URL should be an http(s) URL')
   if (env.QUIET_HOURS && !/^([01]?\d|2[0-3])-([01]?\d|2[0-3])$/.test(env.QUIET_HOURS)) problems.push('QUIET_HOURS should look like 23-8')
 
   const config = {
@@ -61,6 +62,8 @@ export function loadConfig(env, dir) {
     headless: bool('HEADLESS', true),
     saveMemory: bool('SAVE_MEMORY', true),
     reloadMs: number('RELOAD_HOURS', 6, 3600e3),
+    notifyUrl: env.NOTIFY_URL ?? '',
+    desktopNotify: bool('DESKTOP_NOTIFY', true),
     // An empty folder, so the CLI doesn't pick up any project's CLAUDE.md or settings.
     claudeCwd: path.resolve(dir, env.CLAUDE_CWD || path.join(root, 'claude-cwd')),
     quietMs: min('QUIET_MIN', 5),
@@ -79,7 +82,7 @@ export function loadConfig(env, dir) {
   }
   if (problems.length) throw new ConfigError(problems.join('\n'))
   // Anything that shouldn't end up in a log file.
-  config.secrets = [chat, id(chat), taskUrl, webhookUrl, config.webhookToken, triggerId, ...`${taskUrl} ${webhookUrl}`.match(/trig_\w+/g) ?? []]
+  config.secrets = [chat, id(chat), taskUrl, webhookUrl, config.webhookToken, triggerId, config.notifyUrl, ...`${taskUrl} ${webhookUrl}`.match(/trig_\w+/g) ?? []]
     .filter(s => s.length >= 6)
   return Object.freeze(config)
 }

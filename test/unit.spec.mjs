@@ -4,6 +4,8 @@ import { fresh, inHours, summary } from '../src/messages.mjs'
 import { loadConfig, ConfigError } from '../src/config.mjs'
 import { createLog } from '../src/log.mjs'
 import { startupScript } from '../src/autostart.mjs'
+import { notify } from '../src/notify.mjs'
+import http from 'node:http'
 
 const rows = [
   { id: 'sys', mine: null },
@@ -106,6 +108,41 @@ test('config: HEADLESS, SAVE_MEMORY and CLAUDE_LEAN are true unless you say no',
 test('autostart: a hidden window that starts the doorbell from its folder', () => {
   expect(startupScript('F:\\Dev\\wa-doorbell', 'C:\\Program Files\\nodejs\\node.exe')).toBe(
     'CreateObject("WScript.Shell").Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0\r\n')
+})
+
+test('config: NOTIFY_URL', () => {
+  const c = loadConfig({ ...env, NOTIFY_URL: 'https://ntfy.sh/some-long-topic-123' }, '/app')
+  expect(c).toMatchObject({ notifyUrl: 'https://ntfy.sh/some-long-topic-123', desktopNotify: true })
+  expect(c.secrets).toContain('https://ntfy.sh/some-long-topic-123')
+  expect(() => loadConfig({ ...env, NOTIFY_URL: 'my-topic' }, '/app')).toThrow('NOTIFY_URL')
+})
+
+test('notify posts the message to NOTIFY_URL and never throws', async () => {
+  const got = []
+  let status = 200
+  const server = http.createServer((req, res) => {
+    let body = ''
+    req.on('data', c => (body += c))
+    req.on('end', () => {
+      got.push({ title: req.headers.title, body })
+      res.writeHead(status).end()
+    })
+  })
+  await new Promise(r => server.listen(0, '127.0.0.1', r))
+  const lines = []
+  const log = createLog({ out: { log: (...a) => lines.push(a.join(' ')) } })
+  const notifyUrl = `http://127.0.0.1:${server.address().port}/topic`
+  try {
+    await notify({ notifyUrl, desktopNotify: false }, log, 'WhatsApp logged this device out')
+    expect(got).toEqual([{ title: 'wa-doorbell', body: 'WhatsApp logged this device out' }])
+    status = 500
+    await notify({ notifyUrl, desktopNotify: false }, log, 'again')
+    expect(lines.join('\n')).toContain("couldn't send the notification")
+    await notify(undefined, log, 'no config yet')
+    expect(lines.join('\n')).toContain('no config yet')
+  } finally {
+    server.close()
+  }
 })
 
 test('logs never show the chat link or the token', () => {

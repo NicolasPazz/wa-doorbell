@@ -118,6 +118,7 @@ export const test = base.extend({
   },
 
   logs: async ({}, use) => use([]),
+  alerts: async ({}, use) => use([]),
 
   config: async ({ webhook, fakeClaude, ringBy, env }, use, testInfo) =>
     use(loadConfig({
@@ -140,7 +141,7 @@ export const test = base.extend({
       ...env,
     }, testInfo.outputDir)),
 
-  bell: async ({ page, whatsapp, claude, config, clock, logs }, use) =>
+  bell: async ({ page, whatsapp, claude, config, clock, logs, alerts }, use) =>
     use(new Doorbell({
       page,
       config,
@@ -148,6 +149,7 @@ export const test = base.extend({
       sleep: clock.sleep,
       store: createStore(config.stateFile, config.chat),
       log: createLog({ secrets: config.secrets, out: { log: (...a) => logs.push(a.join(' ')) } }),
+      alert: msg => alerts.push(msg),
     })),
 })
 
