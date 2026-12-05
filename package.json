@@ -6,11 +6,14 @@
   "type": "module",
   "scripts": {
     "start": "node watch.mjs",
-    "login": "node watch.mjs --login",
-    "test": "node --test"
+    "login": "node login.mjs",
+    "test": "playwright test"
   },
   "dependencies": {
     "playwright": "^1.65.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
   },
   "engines": {
     "node": ">=20.12"
