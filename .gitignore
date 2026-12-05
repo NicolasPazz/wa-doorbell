@@ -3,3 +3,5 @@ node_modules
 profile/
 state.json
 *.log
+test-results/
+playwright-report/

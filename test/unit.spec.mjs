@@ -1,0 +1,62 @@
+import { test, expect } from '@playwright/test'
+import { fresh, inHours, summary } from '../src/messages.mjs'
+import { loadConfig, ConfigError } from '../src/config.mjs'
+import { createLog } from '../src/log.mjs'
+
+const rows = [
+  { id: 'sys', mine: null },
+  { id: 'a', mine: false, meta: '[10:00, 12/3/2026] Ana: ', text: 'hi' },
+  { id: 'b', mine: true, meta: '[10:01, 12/3/2026] Sam: ', text: 'hey' },
+  { id: 'c', mine: false, meta: '[10:05, 12/3/2026] Ana: ', text: 'did you pay the rent?' },
+  { id: 'd', mine: false, meta: '', text: '' },
+]
+const env = { CHAT: 'https://chat.whatsapp.com/TestInvite0123456789?s=cl', WEBHOOK_URL: 'https://example.com/hook', WEBHOOK_TOKEN: 'secret-token' }
+
+test('fresh: only new messages that are not mine', () => {
+  expect(fresh(rows, 'a').map(r => r.id)).toEqual(['c', 'd'])
+  expect(fresh(rows, 'd')).toEqual([])
+  expect(fresh(rows, 'not-loaded').map(r => r.id)).toEqual(['a', 'c', 'd'])
+})
+
+test('inHours wraps around midnight', () => {
+  expect([23, 3, 8].map(h => inHours(h, '23-8'))).toEqual([true, true, false])
+  expect([13, 14, 15].map(h => inHours(h, '13-15'))).toEqual([true, true, false])
+  expect(inHours(3, '')).toBe(false)
+})
+
+test('summary', () => {
+  expect(summary('Family', rows.slice(3))).toBe('New WhatsApp messages in Family:\n[10:05, 12/3/2026] Ana: did you pay the rent?\n(media)')
+  expect(summary('Family', [rows[1]])).toBe('New WhatsApp message in Family:\n[10:00, 12/3/2026] Ana: hi')
+})
+
+test('config: defaults and minutes', () => {
+  const c = loadConfig(env, '/app')
+  expect(c.quietMs).toBe(5 * 60e3)
+  expect(c.cooldownMs).toBe(30 * 60e3)
+  expect(c.busyMs).toBe(10 * 60e3)
+  expect(c.pollMs).toBe(10e3)
+  expect(c.secrets).toEqual(expect.arrayContaining([env.CHAT, 'TestInvite0123456789', 'secret-token']))
+})
+
+test('config: says everything that is wrong at once', () => {
+  expect(() => loadConfig({ CHAT: 'Family', QUIET_MIN: 'soon', QUIET_HOURS: '25-8' }, '/app'))
+    .toThrow(ConfigError)
+  try {
+    loadConfig({ CHAT: 'Family', QUIET_MIN: 'soon', QUIET_HOURS: '25-8' }, '/app')
+  } catch (e) {
+    expect(e.message.split('\n')).toHaveLength(4)
+  }
+})
+
+test('config: a contact link works too', () => {
+  const c = loadConfig({ ...env, CHAT: 'https://web.whatsapp.com/send?phone=5491100000000' }, '/app')
+  expect(c.secrets).toContain('5491100000000')
+})
+
+test('logs never show the chat link or the token', () => {
+  const lines = []
+  const log = createLog({ secrets: loadConfig(env, '/app').secrets, out: { log: (...a) => lines.push(a.join(' ')) } })
+  log.error(`page.goto: net::ERR_FAILED at ${env.CHAT}`)
+  log.info('token secret-token, code TestInvite0123456789')
+  expect(lines.join('\n')).not.toMatch(/TestInvite|secret-token/)
+})

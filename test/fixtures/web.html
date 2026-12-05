@@ -1,0 +1,89 @@
+<!doctype html>
+<!-- A trimmed copy of WhatsApp Web's markup with a group chat open. Fake names and messages. -->
+<html>
+<head><meta charset="utf-8"><title>WhatsApp</title></head>
+<body>
+<div id="app">
+  <div id="side"><div id="pane-side"><div role="listitem"><span title="Family">Family</span></div></div></div>
+  <div id="main">
+    <header data-testid="conversation-header">
+      <div data-testid="conversation-info-header">
+        <span data-testid="conversation-info-header-chat-title" dir="auto">Family</span>
+      </div>
+    </header>
+    <div id="rows">
+      <div role="row"><div tabindex="-1" data-id="120363000000create1796000000" data-testid="conv-msg-120363000000create1796000000">
+        <div data-virtualized="false"><div>Ana created group "Family"</div></div>
+      </div></div>
+      <div role="row"><div tabindex="-1" data-id="3A0000000000000000A1" data-testid="conv-msg-3A0000000000000000A1">
+        <div data-virtualized="true" style="min-height: 56px;"><div></div></div>
+      </div></div>
+      <div role="row"><div tabindex="-1" data-id="3A0000000000000000A2" data-testid="conv-msg-3A0000000000000000A2">
+        <div data-virtualized="false"><div data-testid="msg-container">
+          <span data-testid="tail-in" aria-hidden="true" data-icon="tail-in"><svg></svg></span>
+          <span data-testid="author" role="button" dir="auto">Ana</span>
+          <div data-pre-plain-text="[9:15 p. m., 3/12/2026] Ana: ">
+            <span data-testid="selectable-text" dir="ltr"><span>Who's bringing the cake? <img alt="🎂" data-plain-text="🎂"></span></span>
+          </div>
+          <div data-testid="msg-meta"><span>9:15 p. m.</span></div>
+        </div></div>
+      </div></div>
+      <div role="row"><div tabindex="-1" data-id="3EB0000000000000000B1" data-testid="conv-msg-3EB0000000000000000B1">
+        <div data-virtualized="false"><div data-testid="msg-container">
+          <span data-testid="tail-out" aria-hidden="true" data-icon="tail-out"><svg></svg></span>
+          <span aria-label="Tú:"></span>
+          <div data-pre-plain-text="[9:16 p. m., 3/12/2026] Sam: ">
+            <span data-testid="selectable-text" dir="ltr"><span>me!</span></span>
+          </div>
+          <div data-testid="msg-meta"><span>9:16 p. m.</span><span aria-label=" Leído "><svg><title>wds-ic-read</title></svg></span></div>
+        </div></div>
+      </div></div>
+      <div role="row"><div tabindex="-1" data-id="3EB0000000000000000B2" data-testid="conv-msg-3EB0000000000000000B2">
+        <div data-virtualized="false"><div data-testid="msg-container">
+          <div data-pre-plain-text="[9:16 p. m., 3/12/2026] Sam: ">
+            <span data-testid="selectable-text" dir="ltr"><span>chocolate ok?</span></span>
+          </div>
+          <div data-testid="msg-meta"><span>9:16 p. m.</span><span aria-label=" Entregado "><svg><title>wds-ic-delivered</title></svg></span></div>
+        </div></div>
+      </div></div>
+      <div role="row"><div tabindex="-1" data-id="3A0000000000000000A3" data-testid="conv-msg-3A0000000000000000A3">
+        <div data-virtualized="false"><div data-testid="msg-container">
+          <span data-testid="tail-in" aria-hidden="true" data-icon="tail-in"><svg></svg></span>
+          <span data-testid="author" role="button" dir="auto">Bob</span>
+          <div><button aria-label="Play voice message"></button><span>0:12</span></div>
+          <div data-testid="msg-meta"><span>9:20 p. m.</span></div>
+        </div></div>
+      </div></div>
+    </div>
+  </div>
+</div>
+<script>
+  // Test helpers: what WhatsApp would do when a message arrives or the session moves elsewhere.
+  let n = 0
+  window.addMessage = ({ mine, who, text }) => {
+    const id = (mine ? '3EB0' : '3A') + String(++n).padStart(16, '0')
+    const meta = mine ? '<div data-testid="msg-meta"><span>9:30 p. m.</span><span><svg><title>wds-ic-sent</title></svg></span></div>'
+                      : '<div data-testid="msg-meta"><span>9:30 p. m.</span></div>'
+    document.getElementById('rows').insertAdjacentHTML('beforeend',
+      `<div role="row"><div tabindex="-1" data-id="${id}"><div data-virtualized="false"><div data-testid="msg-container">` +
+      `<div data-pre-plain-text="[9:30 p. m., 4/12/2026] ${who}: "><span data-testid="selectable-text"><span>${text}</span></span></div>` +
+      `${meta}</div></div></div></div>`)
+    return id
+  }
+  window.showUseHere = () => {
+    document.body.insertAdjacentHTML('beforeend',
+      '<div data-animate-modal-backdrop="true" id="backdrop"><div role="dialog" aria-modal="true"' +
+      ' aria-label="WhatsApp está abierto en otra ventana. Haz clic en &quot;Usar aquí&quot; para abrir WhatsApp en esta ventana.">' +
+      '<div data-testid="confirm-popup"><div data-testid="popup-contents">WhatsApp está abierto en otra ventana.' +
+      ' Haz clic en "Usar aquí" para abrir WhatsApp en esta ventana.</div><div role="group">' +
+      '<button type="button"><div><span><span>Cerrar</span></span></div></button>' +
+      '<button type="button" id="use-here"><div><span><span>Usar aquí</span></span></div></button>' +
+      '</div></div></div></div>')
+    document.getElementById('use-here').onclick = () => {
+      window.usedHere = true
+      document.getElementById('backdrop').remove()
+    }
+  }
+</script>
+</body>
+</html>
