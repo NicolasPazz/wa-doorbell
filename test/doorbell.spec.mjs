@@ -211,7 +211,24 @@ test.describe('with RING_BY=cli', () => {
     })
   })
 
-  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'Please run /login']]) {
+  test('lets you know once when the claude CLI needs a login, and again after it works', async ({ bell, whatsapp, fakeClaude, clock, alerts }) => {
+    fakeClaude.answer('logged-out')
+    await oneMessage(bell, whatsapp, clock)
+    clock.advance(30)
+    await bell.tick()
+    expect(fakeClaude.calls()).toHaveLength(2)
+    expect(alerts).toEqual(['the claude CLI is logged out: open a terminal, run claude and type /login. The messages wait until then.'])
+
+    fakeClaude.answer('ok')
+    clock.advance(60)
+    await bell.tick()
+    expect(bell.store.get().fails).toBe(0)
+    fakeClaude.answer('logged-out')
+    await another(bell, whatsapp, clock, 30)
+    expect(alerts).toHaveLength(2)
+  })
+
+  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'the claude CLI is logged out']]) {
     test(`counts "${answer}" as a failure and keeps the messages`, async ({ bell, whatsapp, fakeClaude, clock, logs }) => {
       fakeClaude.answer(answer)
       await oneMessage(bell, whatsapp, clock)

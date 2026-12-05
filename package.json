@@ -8,6 +8,7 @@
     "start": "node watch.mjs",
     "login": "node login.mjs",
     "ring": "node ring.mjs",
+    "notify": "node ring.mjs --notify",
     "autostart": "node autostart.mjs",
     "autostart:off": "node autostart.mjs off",
     "test": "playwright test"

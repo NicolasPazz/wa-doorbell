@@ -23,7 +23,7 @@ export async function runTrigger({ claudeBin, claudeModel, claudeLean, claudeCwd
   const opts = { cwd: claudeCwd, timeout: timeoutMs, windowsHide: true, maxBuffer: 10e6 }
   const out = await run(claudeBin, args, opts)
     .catch(e => (e.code === 'ENOENT' && claudeBin === 'claude' && process.platform === 'win32' ? run('claude.cmd', args, opts) : Promise.reject(e)))
-    .catch(e => Promise.reject(new Error(explain(e, claudeBin))))
+    .catch(e => Promise.reject(Object.assign(new Error(explain(e, claudeBin)), { needsLogin: LOGGED_OUT.test(`${e.stderr} ${e.message}`) })))
 
   let res
   try {
@@ -31,6 +31,7 @@ export async function runTrigger({ claudeBin, claudeModel, claudeLean, claudeCwd
   } catch {
     throw new Error('claude answered something that is not JSON')
   }
+  if (LOGGED_OUT.test(String(res.result))) throw Object.assign(new Error(explain({ message: res.result }, claudeBin)), { needsLogin: true })
   if (res.is_error || res.permission_denials?.length) throw new Error(`claude couldn't run it (${res.subtype ?? 'error'})`)
   const line = String(res.result ?? '').trim()
   if (!/^STARTED\b/i.test(line)) throw new Error(`claude says: ${line.split('\n')[0].slice(0, 200) || 'nothing'}`)
@@ -52,7 +53,10 @@ function run(bin, args, opts) {
   })
 }
 
+const LOGGED_OUT = /\/login|invalid api key|not logged in|oauth token (has )?expired/i
+
 function explain(e, bin) {
+  if (LOGGED_OUT.test(`${e.stderr ?? ''} ${e.message}`)) return 'the claude CLI is logged out: open a terminal, run claude and type /login'
   if (e.code === 'ENOENT') return `couldn't find ${bin}: install Claude Code or set CLAUDE_BIN to its full path`
   if (e.killed) return 'claude took too long to answer'
   return `claude failed: ${String(e.stderr || e.message).trim().split('\n')[0]}`
