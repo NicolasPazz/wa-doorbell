@@ -24,10 +24,10 @@ try {
   fail(e.message)
 }
 log = createLog({ secrets: config.secrets })
-const { profileDir, taskUrl } = config
+const { profileDir } = config
 
 async function logIn() {
-  await login({ profileDir, taskUrl, log }).catch(() => fail('The login window closed before you finished.'))
+  await login({ config, log }).catch(() => fail('The login window closed before you finished.'))
 }
 
 // Closing the headless browser on purpose (to log in) isn't a crash.

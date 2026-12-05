@@ -111,8 +111,8 @@ for (const lang of ['es', 'en']) {
       expect(logs.filter(l => l.includes('opening the chat'))).toHaveLength(2)
     })
 
-    test.describe('with TASK_URL', () => {
-      test.use({ ringBy: 'task' })
+    test.describe('with RING_BY=web', () => {
+      test.use({ ringBy: 'web' })
 
       test('clicks "Run now" on the task in a tab of its own', async ({ bell, whatsapp, claude, clock, logs, context }) => {
         await oneMessage(bell, whatsapp, clock)
@@ -125,8 +125,8 @@ for (const lang of ['es', 'en']) {
   })
 }
 
-test.describe('with TASK_URL', () => {
-  test.use({ ringBy: 'task' })
+test.describe('with RING_BY=web', () => {
+  test.use({ ringBy: 'web' })
 
   test('stops when claude.ai logged you out and keeps the messages for later', async ({ bell, whatsapp, claude, clock }) => {
     claude.logOut()

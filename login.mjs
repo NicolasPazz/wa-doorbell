@@ -1,16 +1,18 @@
 import path from 'node:path'
-import { profileDir } from './src/config.mjs'
+import { loadConfig } from './src/config.mjs'
 import { createLog } from './src/log.mjs'
 import { login } from './src/login.mjs'
 
 const dir = import.meta.dirname
 try { process.loadEnvFile(path.join(dir, '.env')) } catch {}
-const log = createLog()
+let log = createLog()
 
 try {
-  await login({ profileDir: profileDir(process.env, dir), taskUrl: process.env.TASK_URL, log })
+  const config = loadConfig(process.env, dir)
+  log = createLog({ secrets: config.secrets })
+  await login({ config, log })
   log.ok('All set. Now run: npm start')
-} catch {
-  log.error('The window closed before you finished.')
+} catch (e) {
+  log.error(e.message.includes('closed') ? 'The window closed before you finished.' : e.message)
   process.exit(1)
 }

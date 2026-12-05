@@ -26,7 +26,7 @@ const serve = (name, lang) => route => {
 export const test = base.extend({
   lang: ['es', { option: true }],
   quietHours: ['', { option: true }],
-  ringBy: ['webhook', { option: true }],
+  ringBy: ['api', { option: true }],
 
   // A fake WhatsApp: invite links land on invite.html and WhatsApp Web serves web.html.
   whatsapp: async ({ page, context, lang }, use) => {
@@ -90,7 +90,10 @@ export const test = base.extend({
   config: async ({ webhook, quietHours, ringBy }, use, testInfo) =>
     use(loadConfig({
       CHAT: INVITE,
-      ...(ringBy === 'task' ? { TASK_URL: TASK } : { WEBHOOK_URL: webhook.url, WEBHOOK_TOKEN: TOKEN }),
+      RING_BY: ringBy,
+      TASK_URL: TASK,
+      WEBHOOK_URL: webhook.url,
+      WEBHOOK_TOKEN: TOKEN,
       QUIET_HOURS: quietHours,
       QUIET_MIN: '5',
       COOLDOWN_MIN: '30',

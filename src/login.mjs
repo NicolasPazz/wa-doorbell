@@ -3,10 +3,11 @@ import { launch, uaFile } from './browser.mjs'
 import { WhatsAppPage } from './pages/WhatsAppPage.mjs'
 import { ScheduledTaskPage } from './pages/ScheduledTaskPage.mjs'
 
-// Opens a window with WhatsApp Web (and the task on claude.ai, if there's one)
+// Opens a window with WhatsApp Web (and the task on claude.ai, with RING_BY=web)
 // and waits until you're logged in to both. What's already logged in just passes.
-// The session stays in its own profile folder, apart from your browser.
-export async function login({ profileDir, taskUrl, log }) {
+// The sessions stay in their own profile folder, apart from your browser.
+export async function login({ config, log }) {
+  const { profileDir, ringBy, taskUrl } = config
   const ctx = await launch({ profileDir, headless: false })
   try {
     const whatsapp = ctx.pages()[0] ?? (await ctx.newPage())
@@ -14,7 +15,7 @@ export async function login({ profileDir, taskUrl, log }) {
     log.info('Log in to WhatsApp: scan the QR from your phone (Linked devices > Link a device)')
     const done = [new WhatsAppPage(whatsapp).waitLinked().then(() => log.ok('WhatsApp is ready'))]
 
-    if (taskUrl) {
+    if (ringBy === 'web') {
       const claude = await ctx.newPage()
       await claude.goto(taskUrl)
       log.info('Log in to Claude in the other tab (if Google says no, use your email)')

@@ -73,7 +73,7 @@ export class Doorbell {
   async ring(news, lastId) {
     this.store.save({ lastFire: this.now() })
     try {
-      const run = this.config.taskUrl ? await this.runTask() : await this.callWebhook(news)
+      const run = this.config.ringBy === 'web' ? await this.runTask() : await this.callWebhook(news)
       this.store.save({ lastId })
       this.seen = 0
       this.log.ok(`rang${run ? ` ${run}` : ''}`)
