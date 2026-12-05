@@ -141,6 +141,12 @@ test.describe('with QUIET_HOURS=23-8', () => {
   })
 })
 
+test('opens the chat even if WhatsApp never finishes loading', async ({ bell, whatsapp, logs }) => {
+  whatsapp.neverLoads()
+  await bell.tick()
+  expect(logs.join('\n')).toContain('watching Family')
+})
+
 test('gives up when WhatsApp logged the device out', async ({ bell, whatsapp }) => {
   whatsapp.logOut()
   await expect(bell.tick()).rejects.toThrow(LoggedOutError)
@@ -164,8 +170,20 @@ test.describe('with RING_BY=cli', () => {
     expect(args[args.indexOf('-p') + 1]).toContain("'Family group check'")
     expect(args).toEqual(expect.arrayContaining(['--tools', 'RemoteTrigger', '--model', 'haiku', '--output-format', 'json']))
     expect(cwd).toBe(fakeClaude.cwd)
-    expect(logs.join('\n')).toContain('rang cse_fake0001')
+    expect(args).toEqual(expect.arrayContaining(['--strict-mcp-config', '--system-prompt']))
+    expect(logs.join('\n')).toContain('rang cse_fake0001, US$0.004 of usage')
     expect(logs.join('\n')).not.toContain('TestTrigger0123456789')
+  })
+
+  test.describe('with CLAUDE_LEAN=false', () => {
+    test.use({ env: { CLAUDE_LEAN: 'false' } })
+
+    test('runs the plain command, with whatever the CLI loads by itself', async ({ bell, whatsapp, fakeClaude, clock }) => {
+      await oneMessage(bell, whatsapp, clock)
+      const [{ args }] = fakeClaude.calls()
+      expect(args).not.toContain('--strict-mcp-config')
+      expect(args).not.toContain('--system-prompt')
+    })
   })
 
   for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'Please run /login']]) {

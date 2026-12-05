@@ -43,7 +43,7 @@ Names aren't unique (you probably have three chats called "Mom"), so `CHAT` only
 
 Three ways to run it. `RING_BY` picks, and you can keep all three in `.env` and switch.
 
-- **`RING_BY=cli`**, for any scheduled task, if you have [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and logged in with your claude.ai account. It runs `claude -p` with Haiku and a single tool, RemoteTrigger, which does the same as **Run now**. Set `TRIGGER_ID` (the `trig_...` at the end of the task's address), `TASK_NAME` and, if you want, `CLAUDE_CWD`: an empty folder for it to run in, so it doesn't pick up any project's settings. Each ring costs a few cents of your plan's usage.
+- **`RING_BY=cli`**, for any scheduled task, if you have [Claude Code](https://docs.claude.com/en/docs/claude-code) installed and logged in with your claude.ai account. It runs `claude -p` with Haiku and a single tool, RemoteTrigger, which does the same as **Run now**. Set `TRIGGER_ID` (the `trig_...` at the end of the task's address), `TASK_NAME` and, if you want, `CLAUDE_CWD`: an empty folder for it to run in, so it doesn't pick up any project's settings. It runs without MCP servers or connectors and with a one-line system prompt, since most of what a call costs is the context the CLI loads on its own (`CLAUDE_LEAN=false` runs the plain command). The log shows what each ring cost in usage.
 - **`RING_BY=api`**, for tasks made in Claude Code (claude.ai/code/routines), the only ones with an **API** trigger. Copy its URL into `WEBHOOK_URL` and its token into `WEBHOOK_TOKEN` (the token shows up only once). The new messages reach the run as extra context. Any other webhook works the same way, it gets this:
 
   ```json
@@ -76,6 +76,7 @@ Everything goes in `.env`:
 | `CLAUDE_CWD` | `profile/claude-cwd` | For `cli`: the folder it runs in |
 | `CLAUDE_BIN` | `claude` | For `cli`: the CLI, if it's not on your PATH |
 | `CLAUDE_MODEL` | `haiku` | For `cli`: the model that presses the button |
+| `CLAUDE_LEAN` | `true` | For `cli`: leave out what the CLI loads on its own |
 | `WEBHOOK_URL` | | For `api`: where to POST |
 | `WEBHOOK_TOKEN` | | For `api`: sent as `Authorization: Bearer <token>` |
 | `TASK_URL` | | For `web`: the task's page on claude.ai |
@@ -85,22 +86,23 @@ Everything goes in `.env`:
 | `MAX_PER_DAY` | `12` | Most rings in 24 hours |
 | `QUIET_HOURS` | | e.g. `23-8`: no rings at night |
 | `BUSY_MIN` | `10` | How long to wait when WhatsApp is open in another window |
+| `HEADLESS` | `true` | `false` shows the browser, to watch what it does |
+| `BROWSER` | `chromium` | `chromium` (Playwright's, the lightest), `chrome` or `msedge` (the ones you have installed, each with its own profile). If WhatsApp doesn't load in one, try another |
 | `POLL_SEC` | `10` | How often it looks at the chat |
 | `RETRY_SEC` | `30` | How long to wait after something goes wrong |
 | `TIMEOUT_SEC` | `120` | How long WhatsApp, Claude and the CLI get to answer |
 | `SETTLE_SEC` | `3` | Pause after opening the chat so the messages render |
-| `PROFILE_DIR` | `profile` | Where the sessions live |
+| `PROFILE_DIR` | `profile` | Where the sessions live, one folder per browser |
 | `STATE_FILE` | `state.json` | Where it remembers what it already rang for |
 
 ## Keep it running on Windows
 
-Press Win+R, type `shell:startup` and save this there as `wa-doorbell.vbs`, with your path:
-
-```vbs
-CreateObject("WScript.Shell").Run "cmd /c cd /d C:\code\wa-doorbell && npm start >> doorbell.log 2>&1", 0
+```bash
+npm run autostart       # starts it in the background now, and every time you log in
+npm run autostart:off   # stops it and takes it out of startup
 ```
 
-It starts hidden every time you log in and writes to `doorbell.log`. The login window still shows up when it needs you. To stop it, end the `node.exe` process.
+It runs without a console window and writes to `doorbell.log`. The login window still shows up when it needs you, and so does the browser with `HEADLESS=false`. On Linux or macOS, any process manager does the same (systemd, launchd, pm2).
 
 ## Your stuff stays yours
 

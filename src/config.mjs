@@ -3,8 +3,6 @@ import path from 'node:path'
 
 export class ConfigError extends Error {}
 
-export const profileDir = (env, dir) => path.resolve(dir, env.PROFILE_DIR || 'profile')
-
 // The three ways to run the task, and what each one needs.
 const RINGS = { cli: 'TRIGGER_ID', api: 'WEBHOOK_URL', web: 'TASK_URL' }
 
@@ -15,10 +13,18 @@ export function loadConfig(env, dir) {
     if (!(v >= 0)) problems.push(`${name} should be a number`)
     return v * unit
   }
+  const bool = (name, def) => {
+    const v = (env[name] || String(def)).toLowerCase()
+    if (!/^(true|false|yes|no|1|0)$/.test(v)) problems.push(`${name} should be true or false`)
+    return /^(true|yes|1)$/.test(v)
+  }
   const min = (name, def) => number(name, def, 60e3)
   const sec = (name, def) => number(name, def, 1e3)
 
   const chat = env.CHAT ?? ''
+  const browser = (env.BROWSER || 'chromium').toLowerCase()
+  if (!['chromium', 'chrome', 'msedge'].includes(browser)) problems.push('BROWSER should be chromium, chrome or msedge')
+  const root = path.resolve(dir, env.PROFILE_DIR || 'profile')
   if (!isLink(chat, h => h === 'wa.me' || h.endsWith('whatsapp.com'))) problems.push('CHAT should be the chat link: https://chat.whatsapp.com/... for a group, https://web.whatsapp.com/send?phone=... for a contact')
 
   // With only one way set up, that's the one. With more, RING_BY picks.
@@ -49,8 +55,10 @@ export function loadConfig(env, dir) {
     taskName: (env.TASK_NAME || 'the scheduled task').replace(/["'%^&|<>!`$]/g, ''),
     claudeBin: env.CLAUDE_BIN || 'claude',
     claudeModel: env.CLAUDE_MODEL || 'haiku',
+    claudeLean: bool('CLAUDE_LEAN', true),
+    headless: bool('HEADLESS', true),
     // An empty folder, so the CLI doesn't pick up any project's CLAUDE.md or settings.
-    claudeCwd: path.resolve(dir, env.CLAUDE_CWD || path.join(profileDir(env, dir), 'claude-cwd')),
+    claudeCwd: path.resolve(dir, env.CLAUDE_CWD || path.join(root, 'claude-cwd')),
     quietMs: min('QUIET_MIN', 5),
     cooldownMs: min('COOLDOWN_MIN', 30),
     backoffMaxMs: min('BACKOFF_MAX_MIN', 240),
@@ -61,7 +69,8 @@ export function loadConfig(env, dir) {
     retryMs: sec('RETRY_SEC', 30),
     timeoutMs: sec('TIMEOUT_SEC', 120),
     settleMs: sec('SETTLE_SEC', 3),
-    profileDir: profileDir(env, dir),
+    browser,
+    profileDir: path.join(root, browser), // one per browser: they can't open each other's profiles
     stateFile: path.resolve(dir, env.STATE_FILE || 'state.json'),
   }
   if (problems.length) throw new ConfigError(problems.join('\n'))

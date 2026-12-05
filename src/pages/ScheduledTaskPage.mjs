@@ -12,7 +12,7 @@ export class ScheduledTaskPage {
   }
 
   async open(url, timeout) {
-    await this.page.goto(url)
+    await this.page.goto(url, { waitUntil: 'domcontentloaded', timeout })
     await this.runButton.or(this.loginForm).first().waitFor({ timeout })
     if (await this.loginForm.count()) throw new LoggedOutError('claude.ai logged you out')
   }
@@ -24,7 +24,7 @@ export class ScheduledTaskPage {
       if (await this.runButton.isVisible()) return
       const at = new URL(this.page.url())
       const loggingIn = at.hostname !== 'claude.ai' || /^\/(login|magic-link|oauth|sso)/.test(at.pathname)
-      if (!loggingIn && !at.href.startsWith(url)) await this.page.goto(url).catch(() => {})
+      if (!loggingIn && !at.href.startsWith(url)) await this.page.goto(url, { waitUntil: 'domcontentloaded' }).catch(() => {})
       await this.page.waitForTimeout(3e3)
     }
   }

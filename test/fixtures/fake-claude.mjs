@@ -3,7 +3,7 @@
 import fs from 'node:fs'
 
 fs.appendFileSync(process.env.FAKE_CLAUDE_LOG, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd() }) + '\n')
-const res = { type: 'result', subtype: 'success', is_error: false, permission_denials: [], result: 'STARTED cse_fake0001' }
+const res = { type: 'result', subtype: 'success', is_error: false, permission_denials: [], result: 'STARTED cse_fake0001', total_cost_usd: 0.0042 }
 switch (process.env.FAKE_CLAUDE) {
   case 'failed':
     res.result = 'FAILED the server answered 404'

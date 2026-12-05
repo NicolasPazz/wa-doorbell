@@ -13,6 +13,6 @@ try {
   await login({ config, log })
   log.ok('All set. Now run: npm start')
 } catch (e) {
-  log.error(e.message.includes('closed') ? 'The window closed before you finished.' : e.message)
+  log.error(/Target .*closed|has been closed/.test(e.message) ? 'The window closed before you finished.' : e.message)
   process.exit(1)
 }

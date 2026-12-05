@@ -30,17 +30,18 @@ async function logIn() {
   await login({ config, log }).catch(() => fail('The login window closed before you finished.'))
 }
 
-// Closing the headless browser on purpose (to log in) isn't a crash.
+// Closing the browser on purpose (to log in) isn't a crash.
 let closing = false
 process.once('SIGINT', () => (closing = true))
 async function start() {
-  const ctx = await launch({ profileDir, headless: true }).catch(e => fail(e.message.split('\n')[0]))
+  const ctx = await launch({ profileDir, headless: config.headless, browser: config.browser }).catch(e => fail(e.message.split('\n')[0]))
   ctx.on('close', () => closing || fail('The browser closed.'))
   return ctx
 }
 
 if (!fs.existsSync(uaFile(profileDir))) await logIn()
 let ctx = await start()
+fs.writeFileSync(path.join(dir, 'doorbell.pid'), String(process.pid)) // for npm run autostart:off
 const bell = new Doorbell({
   page: ctx.pages()[0] ?? (await ctx.newPage()),
   config,
