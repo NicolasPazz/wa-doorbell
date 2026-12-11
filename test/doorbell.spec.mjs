@@ -228,7 +228,7 @@ test.describe('with RING_BY=cli', () => {
     expect(alerts).toHaveLength(2)
   })
 
-  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'the claude CLI is logged out']]) {
+  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'the claude CLI is logged out'], ['crash', 'claude failed: Error: the real reason']]) {
     test(`counts "${answer}" as a failure and keeps the messages`, async ({ bell, whatsapp, fakeClaude, clock, logs }) => {
       fakeClaude.answer(answer)
       await oneMessage(bell, whatsapp, clock)

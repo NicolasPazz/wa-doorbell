@@ -48,8 +48,10 @@ function run(bin, args, opts) {
       if (stdout?.trim()) return resolve(stdout)
       reject(Object.assign(err ?? new Error('claude printed nothing'), { stderr }))
     }
-    if (viaCmd) exec([bin, ...args].map(a => `"${a}"`).join(' '), opts, done)
-    else execFile(bin, args, opts, done)
+    const child = viaCmd ? exec([bin, ...args].map(a => `"${a}"`).join(' '), opts, done) : execFile(bin, args, opts, done)
+    // Running in the background there's no terminal: without an end to stdin,
+    // claude waits for input and complains ("no stdin data received").
+    child.stdin?.end()
   })
 }
 
@@ -59,5 +61,7 @@ function explain(e, bin) {
   if (LOGGED_OUT.test(`${e.stderr ?? ''} ${e.message}`)) return 'the claude CLI is logged out: open a terminal, run claude and type /login'
   if (e.code === 'ENOENT') return `couldn't find ${bin}: install Claude Code or set CLAUDE_BIN to its full path`
   if (e.killed) return 'claude took too long to answer'
-  return `claude failed: ${String(e.stderr || e.message).trim().split('\n')[0]}`
+  // Its warnings come first. The line that says what went wrong is after them.
+  const lines = String(e.stderr || e.message).split('\n').map(l => l.trim()).filter(Boolean)
+  return `claude failed: ${lines.find(l => !/^warning\b/i.test(l)) ?? lines[0] ?? 'no reason given'}`
 }
