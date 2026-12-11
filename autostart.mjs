@@ -42,6 +42,11 @@ function running() {
 }
 
 function stop() {
+  // The startup script starts it again when it stops, so that loop goes first.
+  try {
+    execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `Get-CimInstance Win32_Process -Filter "name='wscript.exe'" | ? { $_.CommandLine -like '*wa-doorbell.vbs*' } | % { Stop-Process -Id $_.ProcessId -Force }`], { stdio: 'ignore', windowsHide: true })
+  } catch {}
   const pid = running()
   if (pid) process.kill(pid)
   fs.rmSync(pidFile, { force: true })
