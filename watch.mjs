@@ -8,6 +8,7 @@ import { login } from './src/login.mjs'
 import { Doorbell } from './src/doorbell.mjs'
 import { LoggedOutError } from './src/errors.mjs'
 import { notify } from './src/notify.mjs'
+import { within, StuckError } from './src/within.mjs'
 
 const dir = import.meta.dirname
 try { process.loadEnvFile(path.join(dir, '.env')) } catch {}
@@ -52,18 +53,33 @@ const bell = new Doorbell({
   alert: msg => notify(config, log, msg),
 })
 
+// Closes the browser, lets you log in if needed, and opens it again.
+async function restart(needsLogin) {
+  closing = true
+  await within(ctx.close(), 60e3, 'the browser').catch(() => fail("the browser froze and won't close"))
+  if (needsLogin) await logIn()
+  closing = false
+  ctx = await start()
+  bell.use(ctx.pages()[0] ?? (await ctx.newPage()))
+}
+
+// The longest a look at the chat can take on a good day: waiting for "Use here",
+// or opening the chat and running the task. Past that, the page is frozen
+// (it happened: the loop sat there for a day without a word).
+const stuckMs = Math.max(config.busyMs, 3 * config.timeoutMs) + 120e3
+
 for (;;) {
   try {
-    await bell.tick()
+    await within(bell.tick(), stuckMs, 'WhatsApp')
   } catch (e) {
     if (e instanceof LoggedOutError) {
       await notify(config, log, `${e.message}. A window is open so you can log in again.`)
-      closing = true
-      await ctx.close()
-      await logIn()
-      closing = false
-      ctx = await start()
-      bell.use(ctx.pages()[0] ?? (await ctx.newPage()))
+      await restart(true)
+      continue
+    }
+    if (e instanceof StuckError) {
+      log.error(`${e.message}, restarting the browser`)
+      await restart(false)
       continue
     }
     log.error(e.message.split('\n')[0])

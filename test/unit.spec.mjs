@@ -4,6 +4,7 @@ import { fresh, inHours, summary } from '../src/messages.mjs'
 import { loadConfig, ConfigError } from '../src/config.mjs'
 import { createLog } from '../src/log.mjs'
 import { startupScript } from '../src/autostart.mjs'
+import { within, StuckError } from '../src/within.mjs'
 import { notify } from '../src/notify.mjs'
 import http from 'node:http'
 
@@ -105,9 +106,17 @@ test('config: HEADLESS, SAVE_MEMORY and CLAUDE_LEAN are true unless you say no',
   expect(() => loadConfig({ ...env, HEADLESS: 'maybe' }, '/app')).toThrow('HEADLESS should be true or false')
 })
 
-test('autostart: a hidden window that starts the doorbell from its folder', () => {
-  expect(startupScript('F:\\Dev\\wa-doorbell', 'C:\\Program Files\\nodejs\\node.exe')).toBe(
-    'CreateObject("WScript.Shell").Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0\r\n')
+test('autostart: a hidden window that starts the doorbell from its folder, and again if it stops', () => {
+  const vbs = startupScript('F:\\Dev\\wa-doorbell', 'C:\\Program Files\\nodejs\\node.exe')
+  expect(vbs).toContain('shell.Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0, True')
+  expect(vbs).toContain('Do While files.FileExists(WScript.ScriptFullName)')
+  expect(vbs).not.toMatch(/[^\r]\n/) // Windows line endings
+})
+
+test('within: gives up on a promise that never answers', async () => {
+  expect(await within(Promise.resolve('ok'), 1000)).toBe('ok')
+  await expect(within(new Promise(() => {}), 50, 'WhatsApp')).rejects.toThrow(StuckError)
+  await expect(within(Promise.reject(new Error('boom')), 1000)).rejects.toThrow('boom')
 })
 
 test('config: NOTIFY_URL', () => {
