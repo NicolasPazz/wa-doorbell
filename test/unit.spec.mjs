@@ -6,7 +6,10 @@ import { createLog } from '../src/log.mjs'
 import { startupScript } from '../src/autostart.mjs'
 import { within, StuckError } from '../src/within.mjs'
 import { notify } from '../src/notify.mjs'
+import { rotate } from '../src/rotate.mjs'
 import http from 'node:http'
+import fs from 'node:fs'
+import os from 'node:os'
 
 const rows = [
   { id: 'sys', mine: null },
@@ -108,9 +111,31 @@ test('config: HEADLESS, SAVE_MEMORY and CLAUDE_LEAN are true unless you say no',
 
 test('autostart: a hidden window that starts the doorbell from its folder, and again if it stops', () => {
   const vbs = startupScript('F:\\Dev\\wa-doorbell', 'C:\\Program Files\\nodejs\\node.exe')
-  expect(vbs).toContain('shell.Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0, True')
+  expect(vbs).toContain('shell.Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs --rotate-log && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0, True')
   expect(vbs).toContain('Do While files.FileExists(WScript.ScriptFullName)')
   expect(vbs).not.toMatch(/[^\r]\n/) // Windows line endings
+})
+
+test('rotate: past the limit the log becomes .1.log, replacing the old one', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'doorbell-'))
+  const log = path.join(dir, 'doorbell.log')
+  const old = path.join(dir, 'doorbell.1.log')
+  expect(rotate(log, 10)).toBe(false)
+  fs.writeFileSync(log, '0123456789')
+  expect(rotate(log, 10)).toBe(false)
+  fs.writeFileSync(old, 'older')
+  fs.appendFileSync(log, 'more')
+  expect(rotate(log, 0)).toBe(false)
+  expect(rotate(log, 10)).toBe(true)
+  expect(fs.existsSync(log)).toBe(false)
+  expect(fs.readFileSync(old, 'utf8')).toBe('0123456789more')
+  fs.rmSync(dir, { recursive: true })
+})
+
+test('config: LOG_MAX_MB', () => {
+  expect(loadConfig(env, '/app').logMaxBytes).toBe(5 * 2 ** 20)
+  expect(loadConfig({ ...env, LOG_MAX_MB: '0' }, '/app').logMaxBytes).toBe(0)
+  expect(() => loadConfig({ ...env, LOG_MAX_MB: 'big' }, '/app')).toThrow('LOG_MAX_MB should be a number')
 })
 
 test('within: gives up on a promise that never answers', async () => {

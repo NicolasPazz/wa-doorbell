@@ -79,6 +79,7 @@ export function loadConfig(env, dir) {
     browser,
     profileDir: path.join(root, browser), // one per browser: they can't open each other's profiles
     stateFile: path.resolve(dir, env.STATE_FILE || 'state.json'),
+    logMaxBytes: number('LOG_MAX_MB', 5, 2 ** 20),
   }
   if (problems.length) throw new ConfigError(problems.join('\n'))
   // Anything that shouldn't end up in a log file.

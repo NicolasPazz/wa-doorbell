@@ -111,6 +111,7 @@ Everything goes in `.env`:
 | `SETTLE_SEC` | `3` | Pause after opening the chat so the messages render |
 | `PROFILE_DIR` | `profile` | Where the sessions live, one folder per browser |
 | `STATE_FILE` | `state.json` | Where it remembers what it already rang for |
+| `LOG_MAX_MB` | `5` | With autostart: past this size, `doorbell.log` becomes `doorbell.1.log` and a new one starts. `0` never |
 
 ## Keep it running on Windows
 

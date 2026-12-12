@@ -9,9 +9,19 @@ import { Doorbell } from './src/doorbell.mjs'
 import { LoggedOutError } from './src/errors.mjs'
 import { notify } from './src/notify.mjs'
 import { within, StuckError } from './src/within.mjs'
+import { rotate } from './src/rotate.mjs'
 
 const dir = import.meta.dirname
 try { process.loadEnvFile(path.join(dir, '.env')) } catch {}
+
+// The startup script runs this before each start, while nothing has doorbell.log
+// open (Windows won't rename an open file).
+if (process.argv[2] === '--rotate-log') {
+  try {
+    rotate(path.join(dir, 'doorbell.log'), loadConfig(process.env, dir).logMaxBytes)
+  } catch {}
+  process.exit(0)
+}
 
 let log = createLog()
 let config
