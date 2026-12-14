@@ -7,6 +7,7 @@ import { startupScript } from '../src/autostart.mjs'
 import { within, StuckError } from '../src/within.mjs'
 import { notify } from '../src/notify.mjs'
 import { rotate } from '../src/rotate.mjs'
+import { retryAfter } from '../src/webhook.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -185,4 +186,11 @@ test('logs never show the chat link or the token', () => {
   log.error(`page.goto: net::ERR_FAILED at ${env.CHAT}`)
   log.info('token secret-token, code TestInvite0123456789')
   expect(lines.join('\n')).not.toMatch(/TestInvite|secret-token/)
+})
+
+test('retryAfter reads seconds and HTTP dates', () => {
+  expect(retryAfter('120')).toBe(120e3)
+  expect(retryAfter(new Date(1e12 + 90e3).toUTCString(), 1e12)).toBe(90e3)
+  expect(retryAfter('soon')).toBe(0)
+  expect(retryAfter(null)).toBe(0)
 })

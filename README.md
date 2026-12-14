@@ -64,6 +64,7 @@ Every ring starts a new run on your plan, so the doorbell is stingy:
 - Never two rings for the same messages, and never one for your own.
 - At least `COOLDOWN_MIN` between rings. Whatever arrives in between goes in the next one.
 - If a ring fails, the messages stay pending and the wait doubles after each failure in a row, up to `BACKOFF_MAX_MIN`.
+- If the webhook answers 429 with a `Retry-After`, it doesn't ring again before that.
 - No more than `MAX_PER_DAY` rings in 24 hours, failed ones included.
 - Nothing during `QUIET_HOURS`. Whatever arrives waits until they're over.
 

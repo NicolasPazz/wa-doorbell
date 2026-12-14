@@ -117,6 +117,21 @@ test('keeps the messages when ringing fails and waits longer after each failure'
   expect(bell.store.get()).toMatchObject({ lastId: id, fails: 0 })
 })
 
+test('waits for Retry-After when the webhook answers 429', async ({ bell, whatsapp, webhook, clock, logs }) => {
+  webhook.answer(429, { 'retry-after': '3600' })
+  await oneMessage(bell, whatsapp, clock)
+  expect(webhook.calls).toHaveLength(1)
+  expect(logs.join('\n')).toContain('the webhook answered 429, trying again in 60 min')
+
+  webhook.answer(200)
+  clock.advance(59)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(1)
+  clock.advance(1)
+  await bell.tick()
+  expect(webhook.calls).toHaveLength(2)
+})
+
 test.describe('with MAX_PER_DAY=2', () => {
   test.use({ env: { MAX_PER_DAY: '2', COOLDOWN_MIN: '0' } })
 

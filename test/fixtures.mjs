@@ -94,17 +94,18 @@ export const test = base.extend({
   webhook: async ({}, use) => {
     const calls = []
     let status = 200
+    let headers = {}
     const server = http.createServer((req, res) => {
       let body = ''
       req.on('data', c => (body += c))
       req.on('end', () => {
         calls.push({ headers: req.headers, body: JSON.parse(body), status })
-        res.writeHead(status, { 'content-type': 'application/json' })
+        res.writeHead(status, { 'content-type': 'application/json', ...headers })
         res.end(JSON.stringify({ type: 'routine_fire', claude_code_session_url: 'https://example.com/session/1' }))
       })
     })
     await new Promise(r => server.listen(0, '127.0.0.1', r))
-    await use({ url: `http://127.0.0.1:${server.address().port}/fire`, calls, answer: s => (status = s) })
+    await use({ url: `http://127.0.0.1:${server.address().port}/fire`, calls, answer: (s, h = {}) => ((status = s), (headers = h)) })
     await new Promise(r => server.close(r))
   },
 

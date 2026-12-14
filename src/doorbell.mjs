@@ -86,9 +86,9 @@ export class Doorbell {
 
   holdReason() {
     const { maxPerDay, quietHours } = this.config
-    const { lastFire = 0, fails = 0, attempts = [] } = this.store.get()
+    const { lastFire = 0, fails = 0, attempts = [], retryAt = 0 } = this.store.get()
     const now = this.now()
-    const left = lastFire + this.pause(fails) - now
+    const left = Math.max(lastFire + this.pause(fails), retryAt) - now
     if (left > 0) return ['pause', `holding the ring ${Math.ceil(left / 60e3)} min, so runs don't pile up`]
     if (attempts.filter(t => now - t < DAY).length >= maxPerDay) return ['day', `already rang ${maxPerDay} times in 24 h, holding the ring`]
     if (inHours(new Date(now).getHours(), quietHours)) return ['night', `quiet hours (${quietHours}), ringing when they're over`]
@@ -114,8 +114,9 @@ export class Doorbell {
       this.log.ok(`rang${run ? ` ${run}` : ''}`)
     } catch (e) {
       if (e instanceof LoggedOutError) throw e
-      this.store.save({ fails: fails + 1 })
-      this.log.error(`${e.message.split('\n')[0]}, trying again in ${this.pause(fails + 1) / 60e3} min`)
+      const wait = Math.max(this.pause(fails + 1), e.retryAfterMs ?? 0)
+      this.store.save({ fails: fails + 1, retryAt: now + wait })
+      this.log.error(`${e.message.split('\n')[0]}, trying again in ${wait / 60e3} min`)
       if (e.needsLogin && !this.alerted) {
         this.alerted = true
         await this.alert(`${e.message}. The messages wait until then.`)
