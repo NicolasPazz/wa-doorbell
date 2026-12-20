@@ -39,8 +39,22 @@ try {
 log = createLog({ secrets: config.secrets })
 const { profileDir } = config
 
+// The longest a look at the chat can take on a good day: waiting for "Use here",
+// or opening the chat and running the task. Past that, the page is frozen
+// (it happened: the loop sat there for a day without a word).
+const stuckMs = Math.max(config.busyMs, 3 * config.timeoutMs) + 120e3
+
+// For the startup script, which can't see inside: "still here, and I may go
+// quiet this many minutes". Past that it kills this process and starts it again.
+const heartbeat = path.join(dir, 'doorbell.heartbeat')
+const beat = () => { try { fs.writeFileSync(heartbeat, String(Math.ceil(stuckMs / 60e3) + 10)) } catch {} }
+beat()
+
+// Waiting for you to scan the QR is not frozen. If it takes a while, it reminds you.
 async function logIn() {
-  await login({ config, log }).catch(e => fail(/closed/.test(e.message) ? 'the login window closed before you finished' : e.message))
+  const beating = setInterval(beat, 60e3)
+  const reminding = setInterval(() => notify(config, log, 'WhatsApp is still waiting: scan the QR in the window it opened'), 60 * 60e3)
+  await login({ config, log }).finally(() => (clearInterval(beating), clearInterval(reminding))).catch(e => fail(/closed/.test(e.message) ? 'the login window closed before you finished' : e.message))
 }
 
 // Closing the browser on purpose (to log in) isn't a crash.
@@ -73,12 +87,17 @@ async function restart(needsLogin) {
   bell.use(ctx.pages()[0] ?? (await ctx.newPage()))
 }
 
-// The longest a look at the chat can take on a good day: waiting for "Use here",
-// or opening the chat and running the task. Past that, the page is frozen
-// (it happened: the loop sat there for a day without a word).
-const stuckMs = Math.max(config.busyMs, 3 * config.timeoutMs) + 120e3
+// Past this the doorbell itself is leaking: starting over is cheaper than finding out.
+const maxRss = 1.5 * 2 ** 30
 
 for (;;) {
+  beat()
+  if (process.memoryUsage().rss > maxRss) {
+    log.error(`using ${(process.memoryUsage().rss / 2 ** 30).toFixed(1)} GB of memory, starting over`)
+    closing = true
+    await within(ctx.close(), 60e3, 'the browser').catch(() => {})
+    process.exit(1)
+  }
   try {
     await within(bell.tick(), stuckMs, 'WhatsApp')
   } catch (e) {

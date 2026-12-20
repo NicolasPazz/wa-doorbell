@@ -16,6 +16,7 @@ export async function login({ config, log }) {
   try {
     const whatsapp = ctx.pages()[0] ?? (await ctx.newPage())
     await go(whatsapp, 'https://web.whatsapp.com/')
+    await whatsapp.bringToFront().catch(() => {}) // in front of whatever you're doing, so you see the QR
     log.info('Log in to WhatsApp: scan the QR from your phone (Linked devices > Link a device)')
     const done = [new WhatsAppPage(whatsapp).waitLinked().then(() => log.ok('WhatsApp is ready'))]
 

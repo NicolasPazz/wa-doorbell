@@ -6,3 +6,4 @@ state.json
 *.pid
 test-results/
 playwright-report/
+doorbell.heartbeat

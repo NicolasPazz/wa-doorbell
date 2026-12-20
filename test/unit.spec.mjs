@@ -113,7 +113,9 @@ test('config: HEADLESS, SAVE_MEMORY and CLAUDE_LEAN are true unless you say no',
 
 test('autostart: a hidden window that starts the doorbell from its folder, and again if it stops', () => {
   const vbs = startupScript('F:\\Dev\\wa-doorbell', 'C:\\Program Files\\nodejs\\node.exe')
-  expect(vbs).toContain('shell.Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs --rotate-log && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs >> doorbell.log 2>&1", 0, True')
+  expect(vbs).toContain('shell.Run "cmd /c cd /d ""F:\\Dev\\wa-doorbell"" && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs --rotate-log && ""C:\\Program Files\\nodejs\\node.exe"" watch.mjs --autostart >> doorbell.log 2>&1", 0, False')
+  expect(vbs).toContain('doorbell.heartbeat')
+  expect(vbs).toContain('taskkill /PID')
   expect(vbs).toContain('Do While files.FileExists(WScript.ScriptFullName)')
   expect(vbs).not.toMatch(/[^\r]\n/) // Windows line endings
 })
