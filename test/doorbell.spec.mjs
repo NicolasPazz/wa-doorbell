@@ -243,7 +243,15 @@ test.describe('with RING_BY=cli', () => {
     expect(alerts).toHaveLength(2)
   })
 
-  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it"], ['logged-out', 'the claude CLI is logged out'], ['crash', 'claude failed: Error: the real reason']]) {
+  test('out of usage, it says why, lets you know once and waits until it resets', async ({ bell, whatsapp, fakeClaude, clock, alerts, logs }) => {
+    fakeClaude.answer('limit')
+    await oneMessage(bell, whatsapp, clock)
+    expect(logs.join('\n')).toContain("claude couldn't run it (You've hit your limit · resets 6am")
+    expect(alerts).toHaveLength(1)
+    expect(bell.store.get().retryAt - clock.t).toBeLessThanOrEqual(24 * 3600e3 + 60e3)
+  })
+
+  for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it (permission denied)"], ['limit', "claude couldn't run it (You've hit your limit"], ['logged-out', 'the claude CLI is logged out'], ['crash', 'claude failed: Error: the real reason']]) {
     test(`counts "${answer}" as a failure and keeps the messages`, async ({ bell, whatsapp, fakeClaude, clock, logs }) => {
       fakeClaude.answer(answer)
       await oneMessage(bell, whatsapp, clock)

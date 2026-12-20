@@ -32,7 +32,7 @@ export async function runTrigger({ claudeBin, claudeModel, claudeLean, claudeCwd
     throw new Error('claude answered something that is not JSON')
   }
   if (LOGGED_OUT.test(String(res.result))) throw Object.assign(new Error(explain({ message: res.result }, claudeBin)), { needsLogin: true })
-  if (res.is_error || res.permission_denials?.length) throw new Error(`claude couldn't run it (${res.subtype ?? 'error'})`)
+  if (res.is_error || res.permission_denials?.length) throw couldntRun(res)
   const line = String(res.result ?? '').trim()
   if (!/^STARTED\b/i.test(line)) throw new Error(`claude says: ${line.split('\n')[0].slice(0, 200) || 'nothing'}`)
   const cost = typeof res.total_cost_usd === 'number' ? `US$${res.total_cost_usd.toFixed(3)} of usage` : ''
@@ -53,6 +53,37 @@ function run(bin, args, opts) {
     // claude waits for input and complains ("no stdin data received").
     child.stdin?.end()
   })
+}
+
+// is_error comes with subtype "success" when the run never started: the reason is
+// in result. Out of usage, it says when it resets, and ringing before that is no use.
+export function couldntRun(res, now = new Date()) {
+  const said = String(res.result ?? '').trim().split('\n')[0].replace(/\|\d+$/, '').slice(0, 200)
+  const why = res.permission_denials?.length ? 'permission denied' : said || res.subtype || 'error'
+  const err = new Error(`claude couldn't run it (${why})`)
+  if (USAGE_LIMIT.test(said)) {
+    err.usageLimit = true
+    const at = resetsAt(String(res.result), now)
+    if (at) err.retryAfterMs = Math.max(0, at - now) + 60e3
+  }
+  return err
+}
+
+const USAGE_LIMIT = /usage limit|hit your limit|limit reached|out of (extra )?usage/i
+
+// "...limit reached|1765000000" (seconds) or "...resets 6am" / "resets 3:30pm", in local time.
+export function resetsAt(text, now = new Date()) {
+  const epoch = text.match(/\|(\d{10})\b/)
+  if (epoch) return new Date(Number(epoch[1]) * 1000)
+  const m = text.match(/resets\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?/i)
+  if (!m) return null
+  let h = Number(m[1]) % 12
+  if (!m[3] && Number(m[1]) >= 12) h = Number(m[1])
+  if (m[3]?.toLowerCase() === 'pm') h += 12
+  const at = new Date(now)
+  at.setHours(h, Number(m[2] ?? 0), 0, 0)
+  if (at <= now) at.setDate(at.getDate() + 1)
+  return at
 }
 
 const LOGGED_OUT = /\/login|invalid api key|not logged in|oauth token (has )?expired/i

@@ -8,6 +8,7 @@ import { within, StuckError } from '../src/within.mjs'
 import { notify } from '../src/notify.mjs'
 import { rotate } from '../src/rotate.mjs'
 import { retryAfter } from '../src/webhook.mjs'
+import { couldntRun, resetsAt } from '../src/cli.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -193,4 +194,21 @@ test('retryAfter reads seconds and HTTP dates', () => {
   expect(retryAfter(new Date(1e12 + 90e3).toUTCString(), 1e12)).toBe(90e3)
   expect(retryAfter('soon')).toBe(0)
   expect(retryAfter(null)).toBe(0)
+})
+
+test.describe('out of Claude usage', () => {
+  const now = new Date(2026, 11, 18, 14, 46)
+  test('reads when the limit resets', () => {
+    expect(resetsAt("You've hit your limit · resets 6am (America/Buenos_Aires)", now)).toEqual(new Date(2026, 11, 19, 6, 0))
+    expect(resetsAt('5-hour limit reached ∙ resets 3:30pm', now)).toEqual(new Date(2026, 11, 18, 15, 30))
+    expect(resetsAt('Claude AI usage limit reached|1797757200', now)).toEqual(new Date(1797757200e3))
+    expect(resetsAt('something else', now)).toBeNull()
+  })
+  test('says why and waits until the reset', () => {
+    const e = couldntRun({ subtype: 'success', is_error: true, result: "You've hit your limit · resets 6am" }, now)
+    expect(e.message).toBe("claude couldn't run it (You've hit your limit · resets 6am)")
+    expect(e.usageLimit).toBe(true)
+    expect(e.retryAfterMs).toBe((15 * 60 + 14) * 60e3 + 60e3)
+    expect(couldntRun({ subtype: 'error_max_turns', is_error: true }, now).message).toBe("claude couldn't run it (error_max_turns)")
+  })
 })

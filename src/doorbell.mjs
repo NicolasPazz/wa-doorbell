@@ -1,3 +1,4 @@
+import os from 'node:os'
 import { InvitePage } from './pages/InvitePage.mjs'
 import { WhatsAppPage } from './pages/WhatsAppPage.mjs'
 import { ScheduledTaskPage } from './pages/ScheduledTaskPage.mjs'
@@ -56,7 +57,9 @@ export class Doorbell {
     }
     // WhatsApp Web keeps growing over the days. A reload every few hours sets it back.
     if (this.open && this.config.reloadMs && this.now() - this.openedAt >= this.config.reloadMs) {
-      this.log.info('reloading WhatsApp so it doesn\'t keep growing')
+      // The memory too: when the PC runs out of it, everything here stops without a word.
+      const gb = n => (n / 2 ** 30).toFixed(1)
+      this.log.info(`reloading WhatsApp so it doesn't keep growing (this uses ${gb(process.memoryUsage().rss)} GB, the PC has ${gb(os.freemem())} of ${gb(os.totalmem())} GB free)`)
       this.open = false
     }
     if (!this.open || !(await this.whatsapp.isChatOpen())) await this.openChat()
@@ -120,6 +123,10 @@ export class Doorbell {
       if (e.needsLogin && !this.alerted) {
         this.alerted = true
         await this.alert(`${e.message}. The messages wait until then.`)
+      }
+      if (e.usageLimit && !this.alerted) {
+        this.alerted = true
+        await this.alert(`${e.message.split('\n')[0]}. The messages wait until it resets.`)
       }
     }
   }

@@ -22,6 +22,10 @@ switch (process.env.FAKE_CLAUDE) {
   case 'denied':
     res.permission_denials = [{ tool_name: 'RemoteTrigger' }]
     break
+  case 'limit':
+    res.is_error = true
+    res.result = "You've hit your limit · resets 6am (America/Buenos_Aires)"
+    break
   case 'crash':
     console.error('Warning: something minor')
     console.error('Error: the real reason')
