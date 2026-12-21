@@ -72,6 +72,7 @@ export function loadConfig(env, dir) {
     maxPerDay: number('MAX_PER_DAY', 12),
     busyMs: min('BUSY_MIN', 10),
     quietHours: env.QUIET_HOURS ?? '',
+    onlyFrom: (env.ONLY_FROM ?? '').split(',').map(s => s.trim()).filter(Boolean),
     pollMs: sec('POLL_SEC', 10),
     retryMs: sec('RETRY_SEC', 30),
     timeoutMs: sec('TIMEOUT_SEC', 120),

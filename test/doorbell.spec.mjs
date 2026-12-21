@@ -64,6 +64,26 @@ test('a voice note rings too, saying who sent it', async ({ bell, whatsapp, webh
   expect(webhook.calls[0].body.text).toBe('New WhatsApp message in Book club:\nAna: voice message (0:07)')
 })
 
+test.describe('with ONLY_FROM', () => {
+  test.use({ env: { ONLY_FROM: 'Ana' } })
+
+  test('rings only for those people', async ({ bell, whatsapp, webhook, clock }) => {
+    await bell.tick()
+    await whatsapp.add({ mine: false, who: 'Bob', text: 'anyone home?' })
+    await bell.tick()
+    clock.advance(60)
+    await bell.tick()
+    expect(webhook.calls).toHaveLength(0)
+
+    await whatsapp.add(incoming('I am'))
+    await bell.tick()
+    clock.advance(5)
+    await bell.tick()
+    expect(webhook.calls).toHaveLength(1)
+    expect(webhook.calls[0].body.text).toBe('New WhatsApp message in Book club:\n[9:30 p. m., 4/12/2026] Ana: I am')
+  })
+})
+
 test('every new message starts the 5 minutes over', async ({ bell, whatsapp, webhook, clock, logs }) => {
   await bell.tick()
   for (const text of ['so', 'about the bills', 'call me']) {

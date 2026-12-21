@@ -1,6 +1,6 @@
 import path from 'node:path'
 import { test, expect } from '@playwright/test'
-import { fresh, inHours, summary } from '../src/messages.mjs'
+import { fresh, inHours, summary, sender } from '../src/messages.mjs'
 import { loadConfig, ConfigError } from '../src/config.mjs'
 import { createLog } from '../src/log.mjs'
 import { startupScript } from '../src/autostart.mjs'
@@ -26,6 +26,29 @@ test('fresh: only new messages that are not mine', () => {
   expect(fresh(rows, 'a').map(r => r.id)).toEqual(['c', 'd'])
   expect(fresh(rows, 'd')).toEqual([])
   expect(fresh(rows, 'not-loaded').map(r => r.id)).toEqual(['a', 'c', 'd'])
+})
+
+test('sender: the name between the date and the colon', () => {
+  expect(sender('[10:05, 12/3/2026] Ana: ')).toBe('Ana')
+  expect(sender('[9:30 p. m., 4/12/2026] Ana María: ')).toBe('Ana María')
+  expect(sender('Bob: ')).toBe('Bob')
+  expect(sender('')).toBe('')
+  expect(sender()).toBe('')
+})
+
+test('fresh: ONLY_FROM keeps just those people, voice notes in a run included', () => {
+  const group = [
+    { id: 'a', mine: false, meta: '[10:00, 12/3/2026] Bob: ', text: 'hi' },
+    { id: 'b', mine: false, meta: '[10:01, 12/3/2026] Ana: ', text: 'hey' },
+    { id: 'c', mine: false, meta: '', text: 'voice message (0:05)' },
+    { id: 'd', mine: true, meta: '[10:02, 12/3/2026] Sam: ', text: 'ok' },
+    { id: 'e', mine: false, meta: '', text: '' },
+    { id: 'f', mine: false, meta: 'Bob: ', text: 'voice message (0:09)' },
+  ]
+  expect(fresh(group, null, ['ana']).map(r => r.id)).toEqual(['b', 'c'])
+  expect(fresh(group, 'b', ['Ana', 'Bob']).map(r => r.id)).toEqual(['c', 'f'])
+  expect(fresh(group, null, ['Sam'])).toEqual([])
+  expect(fresh(group, null, []).map(r => r.id)).toEqual(['a', 'b', 'c', 'e', 'f'])
 })
 
 test('inHours wraps around midnight', () => {
@@ -134,6 +157,11 @@ test('rotate: past the limit the log becomes .1.log, replacing the old one', () 
   expect(fs.existsSync(log)).toBe(false)
   expect(fs.readFileSync(old, 'utf8')).toBe('0123456789more')
   fs.rmSync(dir, { recursive: true })
+})
+
+test('config: ONLY_FROM', () => {
+  expect(loadConfig(env, '/app').onlyFrom).toEqual([])
+  expect(loadConfig({ ...env, ONLY_FROM: ' Ana , Bob,,' }, '/app').onlyFrom).toEqual(['Ana', 'Bob'])
 })
 
 test('config: LOG_MAX_MB', () => {

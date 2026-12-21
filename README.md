@@ -98,6 +98,7 @@ Everything goes in `.env`:
 | `COOLDOWN_MIN` | `30` | Minimum minutes between rings |
 | `BACKOFF_MAX_MIN` | `240` | The longest wait after failures in a row |
 | `MAX_PER_DAY` | `12` | Most rings in 24 hours |
+| `ONLY_FROM` | | In a group, ring only for these people, e.g. `Ana,Bob`, with the names as WhatsApp shows them |
 | `QUIET_HOURS` | | e.g. `23-8`: no rings at night |
 | `BUSY_MIN` | `10` | How long to wait when WhatsApp is open in another window |
 | `HEADLESS` | `true` | `false` shows the browser, to watch what it does |

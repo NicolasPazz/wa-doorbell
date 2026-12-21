@@ -69,7 +69,7 @@ export class Doorbell {
     if (!state.lastId && rows.length) this.store.save({ lastId: rows.at(-1).id })
 
     // Every new message starts the quiet countdown over.
-    const news = fresh(rows, state.lastId)
+    const news = fresh(rows, state.lastId, this.config.onlyFrom)
     const newest = news.at(-1)?.id ?? null
     if (newest !== this.newest) {
       this.newest = newest
