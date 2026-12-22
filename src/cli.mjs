@@ -64,12 +64,14 @@ export function couldntRun(res, now = new Date()) {
   if (USAGE_LIMIT.test(said)) {
     err.usageLimit = true
     const at = resetsAt(String(res.result), now)
-    if (at) err.retryAfterMs = Math.max(0, at - now) + 60e3
+    // A reset that already went by today reads as tomorrow's: then claude is blocked by
+    // something else (the monthly spend), and the usual backoff keeps trying.
+    if (at && at - now < 20 * 3600e3) err.retryAfterMs = Math.max(0, at - now) + 60e3
   }
   return err
 }
 
-const USAGE_LIMIT = /usage limit|hit your limit|limit reached|out of (extra )?usage/i
+const USAGE_LIMIT = /usage limit|hit your (\w+ )*limit|spend limit|limit reached|out of (extra )?usage/i
 
 // "...limit reached|1765000000" (seconds) or "...resets 6am" / "resets 3:30pm", in local time.
 export function resetsAt(text, now = new Date()) {
