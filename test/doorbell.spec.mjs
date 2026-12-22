@@ -269,6 +269,7 @@ test.describe('with RING_BY=cli', () => {
     expect(logs.join('\n')).toContain("claude couldn't run it (You've hit your limit · resets 6am")
     expect(alerts).toHaveLength(1)
     expect(bell.store.get().retryAt - clock.t).toBeLessThanOrEqual(24 * 3600e3 + 60e3)
+    expect(bell.store.get().fails).toBe(1) // no backoff on top of the reset
   })
 
   for (const [answer, said] of [['failed', 'claude says: FAILED'], ['denied', "claude couldn't run it (permission denied)"], ['limit', "claude couldn't run it (You've hit your limit"], ['logged-out', 'the claude CLI is logged out'], ['crash', 'claude failed: Error: the real reason']]) {

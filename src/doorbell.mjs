@@ -117,8 +117,10 @@ export class Doorbell {
       this.log.ok(`rang${run ? ` ${run}` : ''}`)
     } catch (e) {
       if (e instanceof LoggedOutError) throw e
-      const wait = Math.max(this.pause(fails + 1), e.retryAfterMs ?? 0)
-      this.store.save({ fails: fails + 1, retryAt: now + wait })
+      // Out of usage with a known reset, that's the time to try, not the backoff.
+      const atReset = e.usageLimit && e.retryAfterMs != null
+      const wait = atReset ? Math.max(e.retryAfterMs, this.config.cooldownMs) : Math.max(this.pause(fails + 1), e.retryAfterMs ?? 0)
+      this.store.save({ fails: atReset ? 1 : fails + 1, retryAt: now + wait })
       this.log.error(`${e.message.split('\n')[0]}, trying again in ${wait / 60e3} min`)
       if (e.needsLogin && !this.alerted) {
         this.alerted = true
