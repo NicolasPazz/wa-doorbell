@@ -26,11 +26,10 @@ if (process.argv[2] === 'off') {
     process.exit(1)
   }
   fs.writeFileSync(file, startupScript(dir, process.execPath))
-  // Started from a Claude Code session, the doorbell would inherit its environment,
-  // and the `claude -p` it runs then fails. So it gets the environment without it.
-  const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([k]) => k !== 'CLAUDECODE' && k !== 'ANTHROPIC_BASE_URL' && !k.startsWith('CLAUDE_CODE_')))
-  spawn('wscript.exe', [file], { detached: true, stdio: 'ignore', env }).unref()
+  // Explorer starts it, the same as at login: not a child of this terminal or of the
+  // app it runs in. Started from inside the Claude app, it died with the app when the
+  // app updated, and it inherited a Claude Code environment that breaks `claude -p`.
+  spawn('explorer.exe', [file], { detached: true, stdio: 'ignore' }).unref()
   log.ok('Running in the background now, and every time you log in. It writes to doorbell.log.')
   log.info('To stop it: npm run autostart:off')
 }
